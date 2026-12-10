@@ -1,0 +1,9 @@
+# Toolchain and runtime from the course template (large binaries, everyone already has them)
+MinGW/
+allegro/
+*.dll
+
+# Build output
+*.o
+*.exe
+*.log
