@@ -1,24 +1,18 @@
 #ifndef DATACENTER_H_INCLUDED
 #define DATACENTER_H_INCLUDED
 
-#include <map>
-#include <vector>
 #include <allegro5/keycodes.h>
-#include <allegro5/mouse.h>
 #include "../shapes/Point.h"
 
-class Player;
-class Level;
-class Monster;
-class Tower;
-class Bullet;
 class Hero;
+class Camera;
+class WorldMap;
 
 /**
  * @brief Stores generic global data and relatively small data structures.
- * @details The globally used data such as FPS (frames per second), windows size, game region, and states of input devices (mouse and keyboard).
- * Player and Level are stored here mainly because the objects are small enough that do not require complex management.
- * Other specific data like game objects (towers, monsters ... etc) or ALLEGRO_BITMAP will be managed by other center objects.
+ * @details The globally used data such as FPS (frames per second), window size, and states of input devices (mouse and keyboard).
+ * It also owns the objects of the running level (hero, camera, world map); enemies, projectiles and items will be added here.
+ * ALLEGRO_BITMAP, fonts and sounds are managed by the other center objects.
  */
 class DataCenter
 {
@@ -29,13 +23,22 @@ public:
 	}
 	~DataCenter();
 public:
+	/**
+	 * @brief Size of mouse_state. Allegro numbers mouse buttons from 1 (1 = left, 2 = right, 3 = middle).
+	 * @details Buttons with a larger number (e.g. side buttons) are ignored by Game::execute().
+	 */
+	static constexpr int MOUSE_BUTTON_MAX = 8;
+public:
 	double FPS;
 	int window_width, window_height;
 	/**
-	 * @brief The width and height of game area (not window size). That is, the region excludes menu region.
-	 * @details The game area is sticked to the top-left of the display window.
+	 * @brief Size of the whole world in pixels. The window shows only part of it.
 	 */
-	int game_field_length;
+	int world_width, world_height;
+	/**
+	 * @brief Debug view (hit boxes, positions). Toggled with F3 while playing.
+	 */
+	bool debug_mode;
 	/**
 	 * @brief Stores the keyboard state whether a key is being pressed.
 	 * @details The states will be updated once a key is pressed, asynchronously with frame update.
@@ -55,44 +58,34 @@ public:
 	 */
 	Point mouse;
 	/**
-	 * @brief Stores the state of every mouse button.
+	 * @brief Stores the state of every mouse button, indexed by Allegro's button number.
 	 * @details The state will be update once a mouse button is clicked.
 	 * @see Game::execute()
 	 */
-	bool mouse_state[ALLEGRO_MOUSE_MAX_EXTRA_AXES];
+	bool mouse_state[MOUSE_BUTTON_MAX];
 	/**
 	 * @brief Stores the state of every mouse button of the previous frame.
 	 * @details The state will be update every frame.
 	 * @see Game::game_update()
 	 */
-	bool prev_mouse_state[ALLEGRO_MOUSE_MAX_EXTRA_AXES];
+	bool prev_mouse_state[MOUSE_BUTTON_MAX];
 public:
 	/**
-	 * @brief Stores the basic information that a player should have.
-	 * @details For a tower-defense game, coin and health point is enough to represent a player.
-	 * @see Player
+	 * @brief The player character. nullptr outside a level.
 	 */
-	Player *player;
+	Hero *hero;
 	/**
-	 * @brief Loads and stores the information of a level.
-	 * @see Level
+	 * @brief The view that follows the hero. nullptr outside a level.
 	 */
-	Level *level;
+	Camera *camera;
 	/**
-	 * @brief Raw list of Monster objects.
-	 * @see Monster
+	 * @brief The playing field. nullptr outside a level.
 	 */
-	std::vector<Monster*> monsters;
+	WorldMap *world;
 	/**
-	 * @brief Raw list of Tower objects.
-	 * @see Tower
+	 * @brief Delete all objects of the current level (used before starting a new one and on exit).
 	 */
-	std::vector<Tower*> towers;
-	/**
-	 * @brief Raw list of Bullet objects.
-	 * @see Bullet
-	 */
-	std::vector<Bullet*> towerBullets;
+	void clear_level();
 private:
 	DataCenter();
 };

@@ -5,21 +5,30 @@
 #include "data/SoundCenter.h"
 #include "data/ImageCenter.h"
 #include "data/FontCenter.h"
-#include "Player.h"
-#include "Level.h"
+#include "hero/Hero.h"
+#include "core/Camera.h"
+#include "core/WorldMap.h"
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_font.h>
 #include <allegro5/allegro_ttf.h>
 #include <allegro5/allegro_image.h>
 #include <allegro5/allegro_acodec.h>
-#include <vector>
 #include <cstring>
 
 // fixed settings
+constexpr char game_title[] = "Team 21 Final Project";
 constexpr char game_icon_img_path[] = "./assets/image/game_icon.png";
 constexpr char game_start_sound_path[] = "./assets/sound/growl.wav";
 constexpr char background_img_path[] = "./assets/image/StartBackground.jpg";
 constexpr char background_sound_path[] = "./assets/sound/BackgroundMusic.ogg";
+
+/**
+ * @brief Whether a key was pressed down in this frame (it was up in the previous frame).
+ */
+static bool key_pressed(int keycode) {
+	DataCenter *DC = DataCenter::get_instance();
+	return DC->key_state[keycode] && !DC->prev_key_state[keycode];
+}
 
 /**
  * @brief Game entry.
@@ -42,6 +51,12 @@ Game::execute() {
 			} case ALLEGRO_EVENT_DISPLAY_CLOSE: { // stop game
 				run = false;
 				break;
+			} case ALLEGRO_EVENT_DISPLAY_SWITCH_OUT: {
+				// The window lost focus, so the matching KEY_UP / BUTTON_UP events will never arrive.
+				// Release everything to avoid keys that stay "pressed".
+				memset(DC->key_state, false, sizeof(DC->key_state));
+				memset(DC->mouse_state, false, sizeof(DC->mouse_state));
+				break;
 			} case ALLEGRO_EVENT_KEY_DOWN: {
 				DC->key_state[event.keyboard.keycode] = true;
 				break;
@@ -53,10 +68,13 @@ Game::execute() {
 				DC->mouse.y = event.mouse.y;
 				break;
 			} case ALLEGRO_EVENT_MOUSE_BUTTON_DOWN: {
-				DC->mouse_state[event.mouse.button] = true;
+				// Ignore buttons that do not fit in mouse_state (e.g. side buttons).
+				if(event.mouse.button < static_cast<unsigned int>(DataCenter::MOUSE_BUTTON_MAX))
+					DC->mouse_state[event.mouse.button] = true;
 				break;
 			} case ALLEGRO_EVENT_MOUSE_BUTTON_UP: {
-				DC->mouse_state[event.mouse.button] = false;
+				if(event.mouse.button < static_cast<unsigned int>(DataCenter::MOUSE_BUTTON_MAX))
+					DC->mouse_state[event.mouse.button] = false;
 				break;
 			} default: break;
 		}
@@ -67,7 +85,9 @@ Game::execute() {
  * @brief Initialize all allegro addons and the game body.
  * @details Only one timer is created since a game and all its data should be processed synchronously.
  */
-Game::Game(bool testMode) {
+Game::Game(bool testMode) :
+	game_icon(nullptr), background(nullptr),
+	start_sound_played(false), start_screen_end_time(0), bgm(nullptr) {
 	DataCenter *DC = DataCenter::get_instance();
 	GAME_ASSERT(al_init(), "failed to initialize allegro.");
 
@@ -105,6 +125,7 @@ Game::Game(bool testMode) {
 	GAME_ASSERT(
 		display = al_create_display(DC->window_width, DC->window_height),
 		"failed to create display.");
+	al_set_window_title(display, game_title);
 
 	debug_log("Game initialized.\n");
 	game_init();
@@ -115,7 +136,6 @@ Game::Game(bool testMode) {
  */
 void
 Game::game_init() {
-	DataCenter *DC = DataCenter::get_instance();
 	SoundCenter *SC = SoundCenter::get_instance();
 	ImageCenter *IC = ImageCenter::get_instance();
 	FontCenter *FC = FontCenter::get_instance();
@@ -124,10 +144,10 @@ Game::game_init() {
 	al_set_display_icon(display, game_icon);
 
 	// register events to event_queue
-    al_register_event_source(event_queue, al_get_display_event_source(display));
-    al_register_event_source(event_queue, al_get_keyboard_event_source());
-    al_register_event_source(event_queue, al_get_mouse_event_source());
-    al_register_event_source(event_queue, al_get_timer_event_source(timer));
+	al_register_event_source(event_queue, al_get_display_event_source(display));
+	al_register_event_source(event_queue, al_get_keyboard_event_source());
+	al_register_event_source(event_queue, al_get_mouse_event_source());
+	al_register_event_source(event_queue, al_get_timer_event_source(timer));
 
 	// init sound setting
 	SC->init();
@@ -135,16 +155,22 @@ Game::game_init() {
 	// init font setting
 	FC->init();
 
-	ui = new UI();
-	ui->init();
-
-	DC->level->init();
-
 	// game start
 	background = IC->get(background_img_path);
 	debug_log("Game state: change to START\n");
 	state = STATE::START;
 	al_start_timer(timer);
+}
+
+void
+Game::start_level() {
+	DataCenter *DC = DataCenter::get_instance();
+	DC->clear_level();
+	DC->world = new WorldMap(DC->world_width, DC->world_height);
+	DC->hero = new Hero(Point{DC->world_width / 2., DC->world_height / 2.});
+	DC->camera = new Camera(DC->world_width, DC->world_height);
+	DC->camera->snap_to(DC->hero->get_position());
+	debug_log("<Game> level started.\n");
 }
 
 /**
@@ -158,47 +184,37 @@ Game::game_update() {
 	DataCenter *DC = DataCenter::get_instance();
 	OperationCenter *OC = OperationCenter::get_instance();
 	SoundCenter *SC = SoundCenter::get_instance();
-	static ALLEGRO_SAMPLE_INSTANCE *background = nullptr;
 
 	switch(state) {
 		case STATE::START: {
-			static bool is_played = false;
-			static ALLEGRO_SAMPLE_INSTANCE *instance = nullptr;
-			if(!is_played) {
-				instance = SC->play(game_start_sound_path, ALLEGRO_PLAYMODE_ONCE);
-				DC->level->load_level(1);
-				is_played = true;
+			if(!start_sound_played) {
+				ALLEGRO_SAMPLE_INSTANCE *instance = SC->play(game_start_sound_path, ALLEGRO_PLAYMODE_ONCE);
+				start_screen_end_time = al_get_time() + al_get_sample_instance_time(instance);
+				start_sound_played = true;
 			}
-
-			if(!SC->is_playing(instance)) {
+			if(al_get_time() >= start_screen_end_time) {
+				start_level();
 				debug_log("<Game> state: change to LEVEL\n");
 				state = STATE::LEVEL;
 			}
 			break;
 		} case STATE::LEVEL: {
-			static bool BGM_played = false;
-			if(!BGM_played) {
-				background = SC->play(background_sound_path, ALLEGRO_PLAYMODE_LOOP);
-				BGM_played = true;
+			if(bgm == nullptr) {
+				bgm = SC->play(background_sound_path, ALLEGRO_PLAYMODE_LOOP);
 			}
-
-			if(DC->key_state[ALLEGRO_KEY_P] && !DC->prev_key_state[ALLEGRO_KEY_P]) {
-				SC->toggle_playing(background);
+			if(key_pressed(ALLEGRO_KEY_F3)) {
+				DC->debug_mode = !DC->debug_mode;
+				debug_log("<Game> debug view %s\n", DC->debug_mode ? "on" : "off");
+			}
+			if(key_pressed(ALLEGRO_KEY_ESCAPE)) {
+				SC->toggle_playing(bgm);
 				debug_log("<Game> state: change to PAUSE\n");
 				state = STATE::PAUSE;
 			}
-			if(DC->level->remain_monsters() == 0 && DC->monsters.size() == 0) {
-				debug_log("<Game> state: change to END\n");
-				state = STATE::END;
-			}
-			if(DC->player->HP == 0) {
-				debug_log("<Game> state: change to END\n");
-				state = STATE::END;
-			}
 			break;
 		} case STATE::PAUSE: {
-			if(DC->key_state[ALLEGRO_KEY_P] && !DC->prev_key_state[ALLEGRO_KEY_P]) {
-				SC->toggle_playing(background);
+			if(key_pressed(ALLEGRO_KEY_ESCAPE)) {
+				SC->toggle_playing(bgm);
 				debug_log("<Game> state: change to LEVEL\n");
 				state = STATE::LEVEL;
 			}
@@ -209,11 +225,8 @@ Game::game_update() {
 	}
 	// If the game is not paused, we should progress update.
 	if(state != STATE::PAUSE) {
-		DC->player->update();
 		SC->update();
-		ui->update();
 		if(state != STATE::START) {
-			DC->level->update();
 			OC->update();
 		}
 	}
@@ -231,42 +244,57 @@ Game::game_draw() {
 	DataCenter *DC = DataCenter::get_instance();
 	OperationCenter *OC = OperationCenter::get_instance();
 	FontCenter *FC = FontCenter::get_instance();
+	ALLEGRO_FONT *title_font = FC->caviar_dreams[FontSize::LARGE];
+	const double cx = DC->window_width / 2.;
+	// al_draw_text uses y as the top of the text, so move up by half a line to center it vertically.
+	const double cy = DC->window_height / 2. - al_get_font_line_height(title_font) / 2.;
 
 	// Flush the screen first.
 	al_clear_to_color(al_map_rgb(100, 100, 100));
-	if(state != STATE::END) {
-		// background
-		al_draw_bitmap(background, 0, 0, 0);
-		if(DC->game_field_length < DC->window_width)
-			al_draw_filled_rectangle(
-				DC->game_field_length, 0,
-				DC->window_width, DC->window_height,
-				al_map_rgb(100, 100, 100));
-		if(DC->game_field_length < DC->window_height)
-			al_draw_filled_rectangle(
-				0, DC->game_field_length,
-				DC->window_width, DC->window_height,
-				al_map_rgb(100, 100, 100));
-		// user interface
-		if(state != STATE::START) {
-			DC->level->draw();
-			ui->draw();
-			OC->draw();
-		}
-	}
 	switch(state) {
 		case STATE::START: {
-		} case STATE::LEVEL: {
-			break;
-		} case STATE::PAUSE: {
-			// game layout cover
-			al_draw_filled_rectangle(0, 0, DC->window_width, DC->window_height, al_map_rgba(50, 50, 50, 64));
+			// background, stretched to fill the window
+			al_draw_scaled_bitmap(
+				background,
+				0, 0, al_get_bitmap_width(background), al_get_bitmap_height(background),
+				0, 0, DC->window_width, DC->window_height, 0);
+			// title with a simple drop shadow so it stays readable on the bright background
 			al_draw_text(
-				FC->caviar_dreams[FontSize::LARGE], al_map_rgb(255, 255, 255),
-				DC->window_width/2., DC->window_height/2.,
-				ALLEGRO_ALIGN_CENTRE, "GAME PAUSED");
+				title_font, al_map_rgb(0, 0, 0),
+				cx + 2, cy + 2, ALLEGRO_ALIGN_CENTRE, game_title);
+			al_draw_text(
+				title_font, al_map_rgb(255, 255, 255),
+				cx, cy, ALLEGRO_ALIGN_CENTRE, game_title);
+			break;
+		} case STATE::LEVEL:
+		  case STATE::PAUSE: {
+			// the world, in world coordinates
+			DC->camera->apply();
+			OC->draw();
+			// UI, in screen coordinates
+			DC->camera->reset();
+			ALLEGRO_FONT *small_font = FC->courier_new[FontSize::SMALL];
+			al_draw_text(
+				small_font, al_map_rgb(0, 0, 0),
+				10, 10, ALLEGRO_ALIGN_LEFT, "WASD: move   Mouse: aim   ESC: pause   F3: debug view");
+			if(DC->debug_mode) {
+				const Point hero_pos = DC->hero->get_position();
+				const Point mouse_world = DC->camera->screen_to_world(DC->mouse);
+				al_draw_textf(
+					small_font, al_map_rgb(0, 0, 0),
+					10, 26, ALLEGRO_ALIGN_LEFT, "hero (%.0f, %.0f)   mouse (%.0f, %.0f)   world %d x %d",
+					hero_pos.x, hero_pos.y, mouse_world.x, mouse_world.y, DC->world_width, DC->world_height);
+			}
+			if(state == STATE::PAUSE) {
+				// game layout cover
+				al_draw_filled_rectangle(0, 0, DC->window_width, DC->window_height, al_map_rgba(0, 0, 0, 128));
+				al_draw_text(
+					title_font, al_map_rgb(255, 255, 255),
+					cx, cy, ALLEGRO_ALIGN_CENTRE, "GAME PAUSED");
+			}
 			break;
 		} case STATE::END: {
+			break;
 		}
 	}
 	al_flip_display();

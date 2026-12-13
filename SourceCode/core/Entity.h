@@ -1,0 +1,52 @@
+#ifndef ENTITY_H_INCLUDED
+#define ENTITY_H_INCLUDED
+
+#include "../Object.h"
+#include "../shapes/Point.h"
+
+/**
+ * @brief Facing direction of a character. The order matches the hero sprite folders.
+ */
+enum class Dir {
+	UP, DOWN, LEFT, RIGHT, DIR_MAX
+};
+
+/**
+ * @brief The one of the four directions closest to the vector (dx, dy).
+ * @details Screen y grows downward, so a negative dy means UP.
+ */
+Dir dir_from_vector(double dx, double dy);
+
+/**
+ * @brief Base class of every character in the world (the hero and the enemies).
+ * @details An Entity has a position, a circular hit box, and a facing direction.
+ * The hit box (Object::shape) is a Circle centered on the entity's position.
+ * Child classes decide how the entity moves (update) and looks (draw).
+ */
+class Entity : public Object
+{
+public:
+	/**
+	 * @param pos position in world coordinates.
+	 * @param radius hit box radius in pixels.
+	 */
+	Entity(const Point &pos, double radius);
+	virtual ~Entity() {}
+	/**
+	 * @brief Called once per frame while the game is running.
+	 */
+	virtual void update() = 0;
+	Point get_position() const;
+	void set_position(const Point &p);
+	double get_radius() const { return radius; }
+	Dir get_facing() const { return facing; }
+	/**
+	 * @brief Draw the hit box outline (debug view, toggled with F3).
+	 */
+	void draw_hitbox() const;
+protected:
+	double radius;
+	Dir facing = Dir::DOWN;
+};
+
+#endif

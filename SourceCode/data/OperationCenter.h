@@ -4,6 +4,8 @@
 /**
  * @brief Class that defines functions for all object operations.
  * @details Object self-update, draw, and object-to-object interact functions are defined here.
+ * It currently updates and draws the hero, camera and world map; enemy, projectile and item operations
+ * (collisions, pickups, removing dead objects) will be added here.
  */
 class OperationCenter
 {
@@ -19,21 +21,11 @@ public:
 	void update();
 	/**
 	 * @brief Highest level draw function.
-	 * @details Calls all other draw functions.
+	 * @details Calls all other draw functions. Expects the camera transform to be applied.
 	 */
 	void draw();
 private:
 	OperationCenter() {}
-private:
-	void _update_monster();
-	void _update_tower();
-	void _update_towerBullet();
-	void _update_monster_towerBullet();
-	void _update_monster_player();
-private:
-	void _draw_monster();
-	void _draw_tower();
-	void _draw_towerBullet();
 };
 
 #endif
