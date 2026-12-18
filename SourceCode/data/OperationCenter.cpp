@@ -5,10 +5,12 @@
 #include "../enemies/Spawner.h"
 #include "../projectiles/Projectile.h"
 #include "../effects/Effect.h"
+#include "../pickups/Pickup.h"
 #include "../core/Camera.h"
 #include "../core/GameMath.h"
 #include "../core/WorldMap.h"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 // fixed settings
@@ -17,10 +19,14 @@ namespace OperationSetting {
 	 * @brief Knockback of a player projectile (pixels per second). Too weak to interrupt an enemy.
 	 */
 	constexpr double projectile_knockback = 120;
+	/**
+	 * @brief A reflected shot deals the hero's attack times this (the same as a slash).
+	 */
+	constexpr double reflect_damage_multiplier = 2;
 }
 
 /**
- * @details Order: clock and spawner, the hero, enemies, projectiles, then interactions, cleanup,
+ * @details Order: clock and spawner, the hero, enemies, projectiles, effects, pickups, then interactions, cleanup,
  * and finally the camera follows the hero's new position.
  */
 void
@@ -36,6 +42,7 @@ OperationCenter::update() {
 	for(Enemy *enemy : DC->enemies) enemy->update();
 	for(Projectile *p : DC->projectiles) p->update();
 	for(Effect *e : DC->effects) e->update();
+	for(Pickup *p : DC->pickups) p->update();
 	handle_projectile_hits();
 	separate_characters();
 	remove_finished();
@@ -46,7 +53,11 @@ void
 OperationCenter::handle_projectile_hits() {
 	DataCenter *DC = DataCenter::get_instance();
 	Hero &hero = *DC->hero;
-	for(Projectile *p : DC->projectiles) {
+	const int reflect_damage = static_cast<int>(std::lround(hero.stats.attack_damage * OperationSetting::reflect_damage_multiplier));
+	// By index: a reflected laser adds a new projectile to the list during the loop,
+	// which would break a range-for (the new one is checked later in this same loop).
+	for(size_t i = 0; i < DC->projectiles.size(); ++i) {
+		Projectile *p = DC->projectiles[i];
 		if(!p->is_alive()) continue;
 		if(p->get_faction() == Faction::PLAYER) {
 			for(Enemy *enemy : DC->enemies) {
@@ -58,7 +69,9 @@ OperationCenter::handle_projectile_hits() {
 		} else {
 			if(!p->can_hit(hero) || !p->hits(hero)) continue;
 			// A block works when the hero faces where the shot comes from.
-			p->after_hit(hero, hero.take_hit(p->get_damage(), p->get_source()));
+			const HitResult result = hero.take_hit(p->get_damage(), p->get_source());
+			if(result == HitResult::BLOCKED && hero.stats.block_reflect) p->reflect(hero, reflect_damage);
+			else p->after_hit(hero, result);
 		}
 	}
 }
@@ -124,6 +137,12 @@ OperationCenter::remove_finished() {
 		delete e;
 		return true;
 	}), effects.end());
+	std::vector<Pickup*> &pickups = DC->pickups;
+	pickups.erase(std::remove_if(pickups.begin(), pickups.end(), [](Pickup *p) {
+		if(!p->is_finished()) return false;
+		delete p;
+		return true;
+	}), pickups.end());
 }
 
 /**
@@ -135,13 +154,14 @@ OperationCenter::draw() {
 	DataCenter *DC = DataCenter::get_instance();
 	if(DC->hero == nullptr) return;
 	DC->world->draw(DC->camera->view());
-	// dying enemies lie under everyone else
+	// dying enemies lie under everyone else, and their drops on top of them
 	std::vector<Entity*> characters;
 	characters.push_back(DC->hero);
 	for(Enemy *enemy : DC->enemies) {
 		if(enemy->is_dying()) enemy->draw();
 		else characters.push_back(enemy);
 	}
+	for(Pickup *p : DC->pickups) p->draw();
 	std::stable_sort(characters.begin(), characters.end(), [](const Entity *a, const Entity *b) {
 		return a->get_sort_y() < b->get_sort_y();
 	});

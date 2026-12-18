@@ -7,6 +7,7 @@
 #include "../enemies/Spawner.h"
 #include "../projectiles/Projectile.h"
 #include "../effects/Effect.h"
+#include "../pickups/Pickup.h"
 
 // fixed settings
 namespace DataSetting {
@@ -58,5 +59,7 @@ DataCenter::clear_level() {
 	projectiles.clear();
 	for(Effect *e : effects) delete e;
 	effects.clear();
+	for(Pickup *p : pickups) delete p;
+	pickups.clear();
 	play_time = 0;
 }

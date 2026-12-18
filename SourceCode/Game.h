@@ -4,6 +4,9 @@
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
 #include "ui/HUD.h"
+#include "ui/LevelUpScreen.h"
+#include "ui/PauseScreen.h"
+#include "upgrades/UpgradePool.h"
 
 /**
  * @brief Main class that runs the whole game.
@@ -25,9 +28,14 @@ private:
 	 */
 	void start_level();
 	/**
-	 * @brief Draw the running level: the world in world coordinates, then the HUD on top.
+	 * @brief Draw the running level: the world in world coordinates, then (unless with_hud is false) the HUD on top.
 	 */
-	void draw_level();
+	void draw_level(bool with_hud = true);
+	/**
+	 * @brief Open the level-up screen while the hero has level-ups waiting, otherwise go back to LEVEL.
+	 * @details Once every upgrade is maxed, a level-up heals one heart instead.
+	 */
+	void check_level_up();
 private:
 	/**
 	 * @brief States of the game process in game_update.
@@ -35,8 +43,9 @@ private:
 	 */
 	enum class STATE {
 		START,     // -> LEVEL
-		LEVEL,     // -> PAUSE, GAME_OVER, END
-		PAUSE,     // -> LEVEL
+		LEVEL,     // -> LEVEL_UP, PAUSE, GAME_OVER
+		LEVEL_UP,  // -> LEVEL (the game waits until an upgrade is chosen)
+		PAUSE,     // -> LEVEL, END (quit)
 		GAME_OVER, // -> LEVEL (restart)
 		END
 	};
@@ -58,6 +67,12 @@ private:
 	 */
 	ALLEGRO_SAMPLE_INSTANCE *bgm;
 	HUD hud;
+	/**
+	 * @brief Every upgrade and how many times it was taken in this run.
+	 */
+	UpgradePool upgrades;
+	LevelUpScreen level_up_screen;
+	PauseScreen pause_screen;
 	/**
 	 * @brief Frames since the hero's death animation ended. The game over screen appears after a short delay.
 	 */

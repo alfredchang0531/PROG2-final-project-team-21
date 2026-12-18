@@ -8,6 +8,8 @@
 #include "../core/GameMath.h"
 #include "../core/WorldMap.h"
 #include "../data/DataCenter.h"
+#include "../pickups/ExpGem.h"
+#include "../pickups/HeartPickup.h"
 #include "../shapes/Rectangle.h"
 #include "../Utils.h"
 #include <allegro5/allegro_primitives.h>
@@ -30,6 +32,14 @@ namespace EnemySetting {
 	 * @brief Frames to fade out after the death animation.
 	 */
 	constexpr int fade_frames = 30;
+	/**
+	 * @brief Chance that a dying enemy also drops a heart.
+	 */
+	constexpr double heart_drop_chance = 0.05;
+	/**
+	 * @brief A dropped heart lands this far from the gem, in a random direction.
+	 */
+	constexpr double heart_drop_distance = 22;
 }
 
 Enemy*
@@ -198,11 +208,24 @@ Enemy::take_damage(int damage, double angle, double knockback) {
 		state = State::DYING;
 		anim_death.reset();
 		fade_timer = EnemySetting::fade_frames;
+		drop_loot();
 	} else if(knockback >= EnemySetting::stagger_knockback) {
 		state = State::HURT;
 		anim_hurt.reset();
 	}
 	return HitResult::HIT;
+}
+
+void
+Enemy::drop_loot() {
+	using namespace EnemySetting;
+	DataCenter *DC = DataCenter::get_instance();
+	const Point p = get_position();
+	DC->pickups.push_back(new ExpGem(p, exp_value));
+	if(GameMath::random_real(0, 1) < heart_drop_chance) {
+		const Point spot = GameMath::offset(p, GameMath::random_real(0, 2 * GameMath::PI), heart_drop_distance);
+		DC->pickups.push_back(new HeartPickup(DC->world->clamp(spot, 20)));
+	}
 }
 
 void

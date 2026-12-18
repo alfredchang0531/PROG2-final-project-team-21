@@ -18,8 +18,8 @@ namespace LaserSetting {
 	constexpr double core_width = 4;
 }
 
-Laser::Laser(const Point &origin, double angle, int damage) :
-	Projectile(origin, angle, 0, LaserSetting::length, damage, Faction::ENEMY, LaserSetting::half_width, 0),
+Laser::Laser(const Point &origin, double angle, int damage, Faction faction) :
+	Projectile(origin, angle, 0, LaserSetting::length, damage, faction, LaserSetting::half_width, 0),
 	timer(LaserSetting::duration) {}
 
 double
@@ -50,6 +50,13 @@ Laser::after_hit(const Entity &target, HitResult result) {
 }
 
 void
+Laser::reflect(const Entity &blocker, int new_damage) {
+	remember_hit(blocker);
+	DataCenter::get_instance()->projectiles.push_back(
+		new Laser(blocker.get_position(), angle + GameMath::PI, new_damage, Faction::PLAYER));
+}
+
+void
 Laser::draw() {
 	using namespace LaserSetting;
 	const Point a = get_position();
@@ -57,9 +64,12 @@ Laser::draw() {
 	// 1 when fired, 0 when gone. Colors are premultiplied by alpha.
 	const float t = static_cast<float>(timer) / duration;
 	const float glow = 0.55f * t;
-	al_draw_line(a.x, a.y, b.x, b.y, al_map_rgba_f(1 * glow, 0.2f * glow, 0.35f * glow, glow), glow_width * (0.5 + 0.5 * t));
+	// red for the flying eye, blue for the hero's reflected beam
+	const bool mine = (faction == Faction::PLAYER);
+	const float r = mine ? 0.3f : 1, g = mine ? 0.75f : 0.2f, bl = mine ? 1 : 0.35f;
+	al_draw_line(a.x, a.y, b.x, b.y, al_map_rgba_f(r * glow, g * glow, bl * glow, glow), glow_width * (0.5 + 0.5 * t));
 	al_draw_line(a.x, a.y, b.x, b.y, al_map_rgba_f(t, t, t, t), core_width);
-	al_draw_filled_circle(a.x, a.y, glow_width * 0.6, al_map_rgba_f(t, 0.5f * t, 0.6f * t, t));
+	al_draw_filled_circle(a.x, a.y, glow_width * 0.6, al_map_rgba_f((0.5f + 0.5f * r) * t, (0.5f + 0.5f * g) * t, (0.5f + 0.5f * bl) * t, t));
 	if(DataCenter::get_instance()->debug_mode) {
 		const double side = angle + GameMath::PI / 2;
 		const Point a1 = GameMath::offset(a, side, half_width), a2 = GameMath::offset(a, side, -half_width);

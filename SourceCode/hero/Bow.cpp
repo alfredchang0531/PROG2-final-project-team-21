@@ -22,12 +22,13 @@ namespace BowSetting {
 	constexpr double aim_range_bonus = 1.5;
 	constexpr double aim_move_factor = 0.5;
 	/**
-	 * @brief Angle between neighbouring arrows of one volley.
+	 * @brief Extra arrows of a volley (Multishot, Back Shot) fan out this far apart:
+	 * one side, then the other, then twice as far out.
 	 */
 	constexpr double spread_deg = 12;
 	/**
-	 * @brief Unaimed arrows leave at a random angle up to this far to either side of their line.
-	 * Aimed arrows fly straight.
+	 * @brief Arrows leave at a random angle up to this far to either side of their line.
+	 * Only the first arrow of a volley flies straight, and only while aiming.
 	 */
 	constexpr double dispersion_deg = 7;
 	/**
@@ -55,13 +56,17 @@ Bow::update(Hero &hero, bool primary, bool secondary) {
 	const int damage = s.attack_damage * ((aiming && s.aim_double_damage) ? 2 : 1);
 	const double aim = hero.get_aim_angle();
 	const double spread = GameMath::deg_to_rad(spread_deg);
-	const double dispersion = aiming ? 0 : GameMath::deg_to_rad(dispersion_deg);
-	// A volley of `count` arrows fanned out evenly around `center_angle`,
-	// each one scattered by its own random amount when not aiming.
+	const double dispersion = GameMath::deg_to_rad(dispersion_deg);
+	// A volley of `count` arrows: the first one flies along center_angle, the extras fan out to alternating sides
+	// (12 deg on a random side, 12 deg on the other, then 24 deg, ...).
+	// Every arrow is scattered by its own random amount, except the first one while aiming:
+	// aiming gives one precise arrow, and the extras still spread out to cover the area around it.
 	auto volley = [&](int count, double center_angle) {
+		const int first_side = (GameMath::random_int(0, 1) == 0) ? 1 : -1;
 		for(int i = 0; i < count; ++i) {
-			double a = center_angle + spread * (i - (count - 1) / 2.0);
-			if(dispersion > 0) a += GameMath::random_real(-dispersion, dispersion);
+			const int side = (i % 2 == 1) ? first_side : -first_side;
+			double a = center_angle + side * spread * ((i + 1) / 2);
+			if(i > 0 || !aiming) a += GameMath::random_real(-dispersion, dispersion);
 			const Point start = GameMath::offset(hero.get_position(), a, muzzle_distance);
 			DC->projectiles.push_back(new Arrow(start, a, speed, range, damage, s.arrow_pierce));
 		}

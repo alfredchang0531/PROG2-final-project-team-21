@@ -18,6 +18,7 @@ namespace MushroomSetting {
 	constexpr double sprite_offset_y = 7;
 	constexpr double foot_offset = 19;
 	constexpr double body_top = 20;
+	constexpr int exp_value = 2;
 
 	constexpr int HP = 40;
 	constexpr double speed = 70;
@@ -63,6 +64,7 @@ Mushroom::Mushroom(const Point &pos) : Enemy(EnemyType::MUSHROOM, pos, MushroomS
 	sprite_offset_y = MushroomSetting::sprite_offset_y;
 	foot_offset = MushroomSetting::foot_offset;
 	body_top = MushroomSetting::body_top;
+	exp_value = MushroomSetting::exp_value;
 	anim_idle = Animation(root + "idle.png", frame_size, frame_size, 9);
 	anim_move = Animation(root + "run.png", frame_size, frame_size, 6);
 	anim_attack = Animation(root + "attack.png", frame_size, frame_size, 5, false);

@@ -56,6 +56,13 @@ public:
 	 * and an ignored hit (invincible or dying target) lets it fly on.
 	 */
 	virtual void after_hit(const Entity &target, HitResult result);
+	/**
+	 * @brief Called instead of after_hit when the hero blocks this enemy shot and has the reflect upgrade.
+	 * @details Default: the shot turns around, flies back twice as fast with its full range,
+	 * and now belongs to the hero, dealing new_damage to enemies.
+	 * @param blocker the character whose block sent it back.
+	 */
+	virtual void reflect(const Entity &blocker, int new_damage);
 	bool is_alive() const { return alive; }
 	Faction get_faction() const { return faction; }
 	int get_damage() const { return damage; }
@@ -84,6 +91,10 @@ protected:
 	void remember_hit(const Entity &target);
 	double angle;
 	double vx, vy;
+	/**
+	 * @brief Range when fired, and the distance it can still fly.
+	 */
+	double full_range;
 	double remaining_range;
 	int damage;
 	int pierce_left;

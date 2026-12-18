@@ -4,6 +4,7 @@
 #include "../core/Entity.h"
 #include "../core/Animation.h"
 #include "Weapon.h"
+#include "Experience.h"
 #include <memory>
 
 /**
@@ -53,6 +54,14 @@ struct HeroStats {
 	 * @brief Upgrade: aimed arrows deal double damage.
 	 */
 	bool aim_double_damage;
+	/**
+	 * @brief Upgrade: enemy shots blocked by the sword fly back as the hero's own.
+	 */
+	bool block_reflect;
+	/**
+	 * @brief Upgrade: every slash also sends a wave forward.
+	 */
+	bool sword_wave;
 };
 
 /**
@@ -112,6 +121,10 @@ public:
 	const Weapon &get_weapon() const { return *weapons[weapon_index]; }
 public:
 	HeroStats stats;
+	/**
+	 * @brief Level and EXP. EXP gems add to it.
+	 */
+	Experience experience;
 private:
 	Animation &animation(HeroAnim a, Dir d);
 	const Animation &animation(HeroAnim a, Dir d) const;

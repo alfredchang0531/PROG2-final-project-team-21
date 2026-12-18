@@ -6,10 +6,18 @@
 #include <algorithm>
 #include <cmath>
 
+// fixed settings
+namespace ProjectileSetting {
+	/**
+	 * @brief A reflected shot flies back this many times faster.
+	 */
+	constexpr double reflect_speed_factor = 2;
+}
+
 Projectile::Projectile(const Point &pos, double angle, double speed, double range,
 	int damage, Faction faction, double radius, int pierce) :
 	angle(angle), vx(std::cos(angle) * speed), vy(std::sin(angle) * speed),
-	remaining_range(range), damage(damage), pierce_left(pierce), faction(faction), alive(true) {
+	full_range(range), remaining_range(range), damage(damage), pierce_left(pierce), faction(faction), alive(true) {
 	shape.reset(new Circle{pos.x, pos.y, radius});
 }
 
@@ -48,6 +56,18 @@ Projectile::after_hit(const Entity &target, HitResult result) {
 	remember_hit(target);
 	if(pierce_left > 0) --pierce_left;
 	else destroy();
+}
+
+void
+Projectile::reflect(const Entity &blocker, int new_damage) {
+	(void)blocker;
+	faction = Faction::PLAYER;
+	damage = new_damage;
+	vx *= -ProjectileSetting::reflect_speed_factor;
+	vy *= -ProjectileSetting::reflect_speed_factor;
+	angle = std::atan2(vy, vx);
+	remaining_range = full_range;
+	hit_ids.clear();
 }
 
 Point

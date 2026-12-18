@@ -12,11 +12,12 @@ class Enemy;
 class Projectile;
 class Spawner;
 class Effect;
+class Pickup;
 
 /**
  * @brief Stores generic global data and relatively small data structures.
  * @details The globally used data such as FPS (frames per second), window size, and states of input devices (mouse and keyboard).
- * It also owns the objects of the running level: hero, camera, world map, enemies, projectiles, effects and the spawner.
+ * It also owns the objects of the running level: hero, camera, world map, enemies, projectiles, effects, pickups and the spawner.
  * ALLEGRO_BITMAP, fonts and sounds are managed by the other center objects.
  */
 class DataCenter
@@ -78,6 +79,10 @@ public:
 	 * @brief Whether a key went down in this frame (held keys count only once).
 	 */
 	bool key_pressed(int keycode) const { return key_state[keycode] && !prev_key_state[keycode]; }
+	/**
+	 * @brief Whether a mouse button went down in this frame (1 = left, 2 = right).
+	 */
+	bool mouse_pressed(int button) const { return mouse_state[button] && !prev_mouse_state[button]; }
 public:
 	/**
 	 * @brief The player character. nullptr outside a level.
@@ -103,6 +108,10 @@ public:
 	 * @brief Visual effects (spore pops, shield sparks). Removed when finished.
 	 */
 	std::vector<Effect*> effects;
+	/**
+	 * @brief EXP gems and hearts lying on the ground. Removed once collected or gone.
+	 */
+	std::vector<Pickup*> pickups;
 	/**
 	 * @brief Creates enemies over time. nullptr outside a level.
 	 */

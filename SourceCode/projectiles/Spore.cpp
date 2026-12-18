@@ -1,6 +1,7 @@
 #include "Spore.h"
 #include "../data/DataCenter.h"
 #include "../effects/SpriteEffect.h"
+#include <allegro5/allegro_primitives.h>
 
 // fixed settings
 namespace SporeSetting {
@@ -29,7 +30,11 @@ Spore::update() {
 void
 Spore::draw() {
 	const Point p = get_position();
-	animation.draw(p.x, p.y, SporeSetting::draw_scale);
+	// A spore sent back by the hero's block glows blue.
+	const bool mine = (faction == Faction::PLAYER);
+	if(mine) al_draw_filled_circle(p.x, p.y, SporeSetting::radius + 6, al_premul_rgba(90, 170, 255, 110));
+	animation.draw(p.x, p.y, SporeSetting::draw_scale, false, mine ? al_map_rgb(150, 210, 255) : al_map_rgb(255, 255, 255));
+	if(mine) al_draw_circle(p.x, p.y, SporeSetting::radius + 6, al_map_rgb(150, 215, 255), 2);
 	if(DataCenter::get_instance()->debug_mode) draw_hitbox();
 }
 

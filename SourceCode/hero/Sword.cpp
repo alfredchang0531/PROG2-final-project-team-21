@@ -3,6 +3,7 @@
 #include "../core/GameMath.h"
 #include "../data/DataCenter.h"
 #include "../enemies/Enemy.h"
+#include "../projectiles/SwordWave.h"
 #include <allegro5/allegro_primitives.h>
 #include <algorithm>
 #include <cmath>
@@ -36,6 +37,11 @@ namespace SwordSetting {
 	 * @brief Attacks from within this angle of the mouse direction are blocked.
 	 */
 	constexpr double block_half_angle_deg = 60;
+	/**
+	 * @brief Sword Wave upgrade: the wave starts this far in front of the hero and deals attack x this.
+	 */
+	constexpr double wave_start_distance = 30;
+	constexpr double wave_damage_multiplier = 1;
 }
 
 bool
@@ -52,6 +58,8 @@ Sword::update(Hero &hero, bool primary, bool secondary) {
 	if(swing_timer > 0) {
 		--swing_timer;
 		if(in_hit_window()) apply_hits(hero);
+		// Sword Wave upgrade: the wave leaves when the blade comes out.
+		if(hero.stats.sword_wave && swing_frames - swing_timer == hit_start) launch_wave(hero);
 		blocking = false;
 		return;
 	}
@@ -89,6 +97,14 @@ Sword::apply_hits(Hero &hero) {
 		enemy->take_damage(damage, GameMath::angle_to(center, enemy->get_position()), SwordSetting::knockback);
 		hit_ids.push_back(enemy->get_id());
 	}
+}
+
+void
+Sword::launch_wave(Hero &hero) {
+	using namespace SwordSetting;
+	const Point start = GameMath::offset(hero.get_position(), swing_angle, wave_start_distance);
+	const int damage = static_cast<int>(std::lround(hero.stats.attack_damage * wave_damage_multiplier));
+	DataCenter::get_instance()->projectiles.push_back(new SwordWave(start, swing_angle, damage));
 }
 
 bool

@@ -21,6 +21,7 @@ namespace FlyingEyeSetting {
 	constexpr double sprite_offset_y = 2;
 	constexpr double foot_offset = 32;
 	constexpr double body_top = 16;
+	constexpr int exp_value = 2;
 
 	constexpr int HP = 25;
 	constexpr double speed = 110;
@@ -65,6 +66,7 @@ FlyingEye::FlyingEye(const Point &pos) : Enemy(EnemyType::FLYING_EYE, pos, Flyin
 	sprite_offset_y = FlyingEyeSetting::sprite_offset_y;
 	foot_offset = FlyingEyeSetting::foot_offset;
 	body_top = FlyingEyeSetting::body_top;
+	exp_value = FlyingEyeSetting::exp_value;
 	// It never stops flapping, so the flight strip is also its idle animation.
 	anim_idle = Animation(root + "flight.png", frame_size, frame_size, 5);
 	anim_move = anim_idle;

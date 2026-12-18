@@ -74,7 +74,9 @@ namespace HeroSetting {
 		1,     // front_arrows
 		0,     // back_arrows
 		0,     // arrow_pierce
-		false  // aim_double_damage
+		false, // aim_double_damage
+		false, // block_reflect
+		false  // sword_wave
 	};
 }
 

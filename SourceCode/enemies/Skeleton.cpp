@@ -20,6 +20,7 @@ namespace SkeletonSetting {
 	constexpr double sprite_offset_y = 1;
 	constexpr double foot_offset = 25;
 	constexpr double body_top = 26;
+	constexpr int exp_value = 3;
 
 	constexpr int HP = 60;
 	constexpr double speed = 75;
@@ -70,6 +71,7 @@ Skeleton::Skeleton(const Point &pos) : Enemy(EnemyType::SKELETON, pos, SkeletonS
 	sprite_offset_y = SkeletonSetting::sprite_offset_y;
 	foot_offset = SkeletonSetting::foot_offset;
 	body_top = SkeletonSetting::body_top;
+	exp_value = SkeletonSetting::exp_value;
 	anim_idle = Animation(root + "idle.png", frame_size, frame_size, 10);
 	anim_move = Animation(root + "walk.png", frame_size, frame_size, 9);
 	anim_attack = Animation(root + "attack.png", frame_size, frame_size, attack_frame_time, false);

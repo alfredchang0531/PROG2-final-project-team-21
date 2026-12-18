@@ -11,6 +11,8 @@
  * each enemy at most once per slash, and knocks them back. Slashes alternate between two animations.
  * Right mouse (hold): block. Attacks coming from the front arc are blocked; the hero walks slowly
  * and cannot slash while blocking.
+ * Upgrades: melee_range makes the fan longer, Sword Wave adds a flying wave to every slash,
+ * and Mirror Guard sends blocked shots back (handled by OperationCenter and Projectile::reflect).
  */
 class Sword : public Weapon
 {
@@ -35,6 +37,10 @@ private:
 	 * @brief Damage every enemy in the slash fan that this slash has not hit yet.
 	 */
 	void apply_hits(Hero &hero);
+	/**
+	 * @brief Send a SwordWave in the slash direction (Sword Wave upgrade).
+	 */
+	void launch_wave(Hero &hero);
 	/**
 	 * @brief Whether the current frame of the slash deals damage.
 	 */

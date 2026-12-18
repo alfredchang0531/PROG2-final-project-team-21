@@ -19,7 +19,7 @@ enum class EnemyType {
  * CHASE (move toward the hero) -> ATTACK (play the attack animation; the attack happens on one frame) -> CHASE ...
  * CHASE may also start a SKILL, an action of its own kind (the skeleton raises its shield).
  * A strong hit (the sword) interrupts everything with HURT; reaching 0 HP switches to DYING,
- * which plays the death animation, fades out, and then the enemy is removed.
+ * which drops an EXP gem (sometimes also a heart), plays the death animation, fades out, and then the enemy is removed.
  * Child classes set the numbers and animations in their constructor and override the hooks
  * (chase, should_attack, on_attack_start, on_attack_frame, want_skill, ...) to behave differently.
  * The sprites face right; facing left flips them.
@@ -56,6 +56,7 @@ public:
 	bool is_dead() const;
 	int get_HP() const { return HP; }
 	int get_max_HP() const { return max_HP; }
+	int get_exp_value() const { return exp_value; }
 	EnemyType get_type() const { return type; }
 	bool is_facing_left() const { return face_left; }
 protected:
@@ -170,6 +171,10 @@ protected:
 	 */
 	double body_top = 0;
 	/**
+	 * @brief Value of the EXP gem dropped on death.
+	 */
+	int exp_value = 1;
+	/**
 	 * @brief anim_idle is shown while standing still during CHASE.
 	 */
 	Animation anim_idle, anim_move, anim_attack, anim_hurt, anim_death;
@@ -179,6 +184,10 @@ private:
 	 * @brief Slide by the knockback velocity, which slows down every frame.
 	 */
 	void apply_knockback();
+	/**
+	 * @brief Called once when the enemy dies: drop an EXP gem, and sometimes a heart next to it.
+	 */
+	void drop_loot();
 	EnemyType type;
 	State state = State::CHASE;
 	bool face_left = false;
