@@ -18,7 +18,7 @@ namespace HUDSetting {
 	constexpr double heart_gap = 6;
 	constexpr double margin = 16;
 	constexpr char controls_hint[] =
-		"WASD move   Mouse aim   Left attack   Right aim/block   Q switch weapon   ESC pause   F1 invincible   F3 debug";
+		"WASD move   Mouse aim   Left attack   Right aim/block   F switch weapon   ESC pause   F1 invincible   F3 debug";
 }
 
 /**
@@ -48,7 +48,7 @@ HUD::draw() const {
 	draw_hearts();
 	// equipped weapon, under the hearts
 	char text[64];
-	snprintf(text, sizeof(text), "Weapon: %s  [Q]", DC->hero->get_weapon().get_name());
+	snprintf(text, sizeof(text), "Weapon: %s  [F]", DC->hero->get_weapon().get_name());
 	const double heart_size = al_get_bitmap_height(ImageCenter::get_instance()->get(heart_img_path)) * heart_scale;
 	draw_shadow_text(medium, white, margin, margin + heart_size + 6, ALLEGRO_ALIGN_LEFT, text);
 

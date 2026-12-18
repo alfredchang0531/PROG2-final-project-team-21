@@ -6,8 +6,9 @@
 /**
  * @brief Ranged weapon.
  * @details Left mouse: shoot arrows toward the mouse (hold to keep shooting).
+ * Unaimed arrows scatter a few degrees at random.
  * Right mouse (hold): aim. The hero walks at half speed and an aim line is shown;
- * aimed arrows fly faster and farther, and deal double damage with the matching upgrade.
+ * aimed arrows fly straight, faster and farther, and deal double damage with the matching upgrade.
  * The number of arrows and their pierce come from HeroStats, so upgrades only change numbers.
  */
 class Bow : public Weapon

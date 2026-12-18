@@ -26,6 +26,11 @@ namespace BowSetting {
 	 */
 	constexpr double spread_deg = 12;
 	/**
+	 * @brief Unaimed arrows leave at a random angle up to this far to either side of their line.
+	 * Aimed arrows fly straight.
+	 */
+	constexpr double dispersion_deg = 7;
+	/**
 	 * @brief Arrows start this far from the hero's center.
 	 */
 	constexpr double muzzle_distance = 20;
@@ -50,10 +55,13 @@ Bow::update(Hero &hero, bool primary, bool secondary) {
 	const int damage = s.attack_damage * ((aiming && s.aim_double_damage) ? 2 : 1);
 	const double aim = hero.get_aim_angle();
 	const double spread = GameMath::deg_to_rad(spread_deg);
-	// A volley of `count` arrows fanned out evenly around `center_angle`.
+	const double dispersion = aiming ? 0 : GameMath::deg_to_rad(dispersion_deg);
+	// A volley of `count` arrows fanned out evenly around `center_angle`,
+	// each one scattered by its own random amount when not aiming.
 	auto volley = [&](int count, double center_angle) {
 		for(int i = 0; i < count; ++i) {
-			const double a = center_angle + spread * (i - (count - 1) / 2.0);
+			double a = center_angle + spread * (i - (count - 1) / 2.0);
+			if(dispersion > 0) a += GameMath::random_real(-dispersion, dispersion);
 			const Point start = GameMath::offset(hero.get_position(), a, muzzle_distance);
 			DC->projectiles.push_back(new Arrow(start, a, speed, range, damage, s.arrow_pierce));
 		}

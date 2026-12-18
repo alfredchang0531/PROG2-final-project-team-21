@@ -127,7 +127,7 @@ Hero::update() {
 		aim_angle = GameMath::angle_to(pos, mouse);
 
 	// 2. The equipped weapon handles the mouse buttons (1 = left, 2 = right).
-	if(DC->key_pressed(ALLEGRO_KEY_Q)) switch_weapon();
+	if(DC->key_pressed(ALLEGRO_KEY_F)) switch_weapon();
 	get_weapon().update(*this, DC->mouse_state[1], DC->mouse_state[2]);
 
 	// 3. Move, 4. animate

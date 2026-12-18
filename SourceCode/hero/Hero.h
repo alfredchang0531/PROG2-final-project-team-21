@@ -58,7 +58,7 @@ struct HeroStats {
 /**
  * @brief The player character.
  * @details Moves with WASD (diagonal movement is not faster) and aims at the mouse cursor.
- * Holds a bow and a sword (Q switches) and lets the equipped weapon handle the mouse buttons.
+ * Holds a bow and a sword (F switches) and lets the equipped weapon handle the mouse buttons.
  * After taking a hit the hero blinks and is invincible for a moment.
  */
 class Hero : public Entity
