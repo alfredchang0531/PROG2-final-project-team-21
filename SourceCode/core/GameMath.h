@@ -41,6 +41,17 @@ namespace GameMath {
 	}
 
 	/**
+	 * @brief Distance from point p to the line segment from a to b.
+	 */
+	inline double dist_to_segment(const Point &p, const Point &a, const Point &b) {
+		const double dx = b.x - a.x, dy = b.y - a.y;
+		const double len2 = dx * dx + dy * dy;
+		double t = (len2 > 0) ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0;
+		t = (t < 0) ? 0 : (t > 1 ? 1 : t);
+		return Point::dist(p, Point{a.x + dx * t, a.y + dy * t});
+	}
+
+	/**
 	 * @brief Shared random engine.
 	 * @details Seeded from the clock: std::random_device of the bundled MinGW (GCC 8) returns the same numbers every run.
 	 */

@@ -3,6 +3,7 @@
 #include "../data/FontCenter.h"
 #include "../data/ImageCenter.h"
 #include "../hero/Hero.h"
+#include "../enemies/Spawner.h"
 #include "../core/Camera.h"
 #include <allegro5/allegro_font.h>
 #include <cstdio>
@@ -93,6 +94,13 @@ HUD::draw_debug_info() const {
 	snprintf(text, sizeof(text), "hero (%.0f, %.0f)  mouse (%.0f, %.0f)  enemies %d  projectiles %d",
 		hero_pos.x, hero_pos.y, mouse_world.x, mouse_world.y,
 		static_cast<int>(DC->enemies.size()), static_cast<int>(DC->projectiles.size()));
-	draw_shadow_text(small, al_map_rgb(255, 255, 255), DC->window_width - HUDSetting::margin, HUDSetting::margin,
-		ALLEGRO_ALIGN_RIGHT, text);
+	const double right = DC->window_width - HUDSetting::margin;
+	const double line = al_get_font_line_height(small) + 4;
+	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::margin, ALLEGRO_ALIGN_RIGHT, text);
+	const double t = DC->play_time;
+	snprintf(text, sizeof(text), "difficulty: enemy HP x%.2f  new enemy every %.2f s  max %d alive",
+		Spawner::HP_multiplier(t), Spawner::spawn_interval(t), Spawner::max_alive(t));
+	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::margin + line, ALLEGRO_ALIGN_RIGHT, text);
+	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::margin + 2 * line, ALLEGRO_ALIGN_RIGHT,
+		"1-4: spawn goblin / mushroom / skeleton / flying eye at the mouse");
 }

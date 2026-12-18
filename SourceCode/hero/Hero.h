@@ -14,15 +14,6 @@ enum class HeroAnim {
 };
 
 /**
- * @brief What happened when something attacked the hero.
- */
-enum class HitResult {
-	HIT,     // the hero lost HP
-	BLOCKED, // stopped by the sword's block
-	IGNORED  // the hero is invincible or already dead
-};
-
-/**
  * @brief Numbers that describe the hero. Upgrades change these values.
  */
 struct HeroStats {

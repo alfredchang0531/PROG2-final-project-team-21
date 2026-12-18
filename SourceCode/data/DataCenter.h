@@ -11,11 +11,12 @@ class WorldMap;
 class Enemy;
 class Projectile;
 class Spawner;
+class Effect;
 
 /**
  * @brief Stores generic global data and relatively small data structures.
  * @details The globally used data such as FPS (frames per second), window size, and states of input devices (mouse and keyboard).
- * It also owns the objects of the running level: hero, camera, world map, enemies, projectiles and the spawner.
+ * It also owns the objects of the running level: hero, camera, world map, enemies, projectiles, effects and the spawner.
  * ALLEGRO_BITMAP, fonts and sounds are managed by the other center objects.
  */
 class DataCenter
@@ -98,6 +99,10 @@ public:
 	 * @brief Flying arrows and enemy shots.
 	 */
 	std::vector<Projectile*> projectiles;
+	/**
+	 * @brief Visual effects (spore pops, shield sparks). Removed when finished.
+	 */
+	std::vector<Effect*> effects;
 	/**
 	 * @brief Creates enemies over time. nullptr outside a level.
 	 */

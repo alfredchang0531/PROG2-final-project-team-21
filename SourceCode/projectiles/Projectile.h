@@ -2,10 +2,9 @@
 #define PROJECTILE_H_INCLUDED
 
 #include "../Object.h"
+#include "../core/Entity.h"
 #include "../shapes/Point.h"
 #include <vector>
-
-class Entity;
 
 /**
  * @brief Which side fired a projectile. Player projectiles hit enemies, enemy projectiles hit the hero.
@@ -15,10 +14,12 @@ enum class Faction {
 };
 
 /**
- * @brief Base class of everything that flies in a straight line and hurts on contact (arrows, enemy spores, ...).
- * @details The hit box (Object::shape) is a Circle. A projectile disappears when it has flown its range,
- * leaves the world, or has hit (pierce + 1) different targets. It never hits the same target twice.
- * Child classes only decide how the projectile looks.
+ * @brief Base class of every attack that exists on its own after it is fired (arrows, spores, lasers).
+ * @details By default a projectile flies in a straight line and its hit box (Object::shape) is a Circle.
+ * It disappears when it has flown its range, leaves the world, is blocked, or has hit (pierce + 1) different targets.
+ * It never hits the same target twice.
+ * Child classes decide how it looks, and may change how it moves (update), what it touches (hits)
+ * and what a hit does to it (after_hit).
  */
 class Projectile : public Object
 {
@@ -40,34 +41,54 @@ public:
 	 * @brief Move one frame forward.
 	 */
 	virtual void update();
+	/**
+	 * @brief Whether the projectile touches the target this frame. Default: the hit boxes overlap.
+	 */
+	virtual bool hits(const Entity &target) const;
+	/**
+	 * @brief Where the attack comes from, used to decide whether a shield faces it.
+	 * Default: a point behind the projectile, along its flying direction.
+	 */
+	virtual Point get_source() const;
+	/**
+	 * @brief Called after the projectile reached a target.
+	 * @details Default: a hit uses up one pierce (or removes the projectile), a block removes it,
+	 * and an ignored hit (invincible or dying target) lets it fly on.
+	 */
+	virtual void after_hit(const Entity &target, HitResult result);
 	bool is_alive() const { return alive; }
 	Faction get_faction() const { return faction; }
 	int get_damage() const { return damage; }
 	double get_angle() const { return angle; }
 	Point get_position() const;
 	/**
-	 * @brief Whether this projectile may still hit the target (it has not hit it before).
+	 * @brief Whether this projectile may still hit the target (it is alive and has not hit it before).
 	 */
 	bool can_hit(const Entity &target) const;
 	/**
-	 * @brief Record a hit on target. Uses up one pierce, or removes the projectile when none is left.
+	 * @brief Remove the projectile.
 	 */
-	void register_hit(const Entity &target);
-	/**
-	 * @brief Remove the projectile, e.g. when it is blocked.
-	 */
-	void destroy() { alive = false; }
+	void destroy();
 	/**
 	 * @brief Draw the hit box outline (debug view).
 	 */
 	void draw_hitbox() const;
 protected:
+	/**
+	 * @brief Called once when the projectile disappears for any reason, e.g. to leave an effect behind.
+	 */
+	virtual void on_destroy() {}
+	/**
+	 * @brief Remember the target so it is never hit again.
+	 */
+	void remember_hit(const Entity &target);
 	double angle;
 	double vx, vy;
 	double remaining_range;
 	int damage;
 	int pierce_left;
 	Faction faction;
+private:
 	bool alive;
 	/**
 	 * @brief Ids of the entities already hit.

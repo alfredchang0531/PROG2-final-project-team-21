@@ -209,6 +209,14 @@ Game::game_update() {
 				DC->cheat_invincible = !DC->cheat_invincible;
 				debug_log("<Game> invincible cheat %s\n", DC->cheat_invincible ? "on" : "off");
 			}
+			// Debug view only: keys 1-4 spawn a goblin / mushroom / skeleton / flying eye at the mouse.
+			if(DC->debug_mode && !DC->hero->is_dead()) {
+				for(int i = 0; i < static_cast<int>(EnemyType::ENEMYTYPE_MAX); ++i) {
+					if(!DC->key_pressed(ALLEGRO_KEY_1 + i)) continue;
+					const Point at = DC->world->clamp(DC->camera->screen_to_world(DC->mouse), 30);
+					DC->spawner->spawn(static_cast<EnemyType>(i), at);
+				}
+			}
 			if(DC->hero->death_animation_finished() && ++game_over_timer >= game_over_delay) {
 				debug_log("<Game> state: change to GAME_OVER\n");
 				state = STATE::GAME_OVER;

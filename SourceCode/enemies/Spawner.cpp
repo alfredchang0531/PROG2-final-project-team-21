@@ -4,6 +4,7 @@
 #include "../data/DataCenter.h"
 #include "../shapes/Rectangle.h"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 // fixed settings
@@ -13,13 +14,33 @@ namespace SpawnerSetting {
 	 */
 	constexpr int first_delay = 60;
 	/**
-	 * @brief Frames between two enemies.
+	 * @brief The difficulty rises until this time (5:00, when the boss will come), then stays.
 	 */
-	constexpr int interval = 90;
+	constexpr double ramp_time = 300;
 	/**
-	 * @brief No new enemy appears while this many are alive.
+	 * @brief Seconds between two enemies at the start and at ramp_time.
 	 */
-	constexpr int max_alive = 40;
+	constexpr double start_interval = 1.5, end_interval = 0.5;
+	/**
+	 * @brief Maximum number of living enemies at the start and at ramp_time.
+	 */
+	constexpr int start_max_alive = 40, end_max_alive = 70;
+	/**
+	 * @brief Enemy HP grows by 100% every this many seconds (x2 at 3:00, x2.67 at 5:00). It keeps growing after ramp_time.
+	 */
+	constexpr double HP_doubling_time = 180;
+	/**
+	 * @brief When each enemy type starts to appear (seconds), and how common it is, in the order of EnemyType.
+	 */
+	constexpr double unlock_time[] = {
+		0, 30, 60, 90
+	};
+	constexpr int weight[] = {
+		6, 3, 2, 2
+	};
+	constexpr int type_count = static_cast<int>(EnemyType::ENEMYTYPE_MAX);
+	static_assert(sizeof(unlock_time) / sizeof(unlock_time[0]) == type_count, "one unlock time per EnemyType");
+	static_assert(sizeof(weight) / sizeof(weight[0]) == type_count, "one weight per EnemyType");
 	/**
 	 * @brief Enemies appear this far outside the visible area.
 	 */
@@ -30,23 +51,75 @@ namespace SpawnerSetting {
 	constexpr double world_edge = 30;
 }
 
+/**
+ * @brief How far t is from 0 to ramp_time: 0 at the start, 1 from ramp_time on.
+ */
+static double
+ramp(double t) {
+	return std::max(0.0, std::min(1.0, t / SpawnerSetting::ramp_time));
+}
+
+double
+Spawner::spawn_interval(double t) {
+	using namespace SpawnerSetting;
+	return start_interval + (end_interval - start_interval) * ramp(t);
+}
+
+int
+Spawner::max_alive(double t) {
+	using namespace SpawnerSetting;
+	return start_max_alive + static_cast<int>(std::lround((end_max_alive - start_max_alive) * ramp(t)));
+}
+
+double
+Spawner::HP_multiplier(double t) {
+	return 1 + std::max(0.0, t) / SpawnerSetting::HP_doubling_time;
+}
+
+bool
+Spawner::unlocked(EnemyType type, double t) {
+	return t >= SpawnerSetting::unlock_time[static_cast<int>(type)];
+}
+
+EnemyType
+Spawner::choose_type(double t) {
+	using namespace SpawnerSetting;
+	int total = 0;
+	for(int i = 0; i < type_count; ++i)
+		if(unlocked(static_cast<EnemyType>(i), t)) total += weight[i];
+	// pick a number in [0, total) and find the type whose share contains it
+	int r = GameMath::random_int(0, total - 1);
+	for(int i = 0; i < type_count; ++i) {
+		if(!unlocked(static_cast<EnemyType>(i), t)) continue;
+		if(r < weight[i]) return static_cast<EnemyType>(i);
+		r -= weight[i];
+	}
+	return EnemyType::GOBLIN;
+}
+
 Spawner::Spawner() : timer(SpawnerSetting::first_delay) {}
 
 void
 Spawner::update() {
-	if(timer > 0) {
-		--timer;
-		return;
-	}
-	timer = SpawnerSetting::interval;
-	if(static_cast<int>(DataCenter::get_instance()->enemies.size()) >= SpawnerSetting::max_alive) return;
-	spawn(EnemyType::GOBLIN);
+	if(--timer > 0) return;
+	DataCenter *DC = DataCenter::get_instance();
+	const double t = DC->play_time;
+	timer = static_cast<int>(std::lround(spawn_interval(t) * DC->FPS));
+	if(static_cast<int>(DC->enemies.size()) >= max_alive(t)) return;
+	spawn(choose_type(t));
 }
 
 Enemy*
 Spawner::spawn(EnemyType type) {
-	Enemy *enemy = Enemy::create(type, pick_spawn_point());
-	DataCenter::get_instance()->enemies.push_back(enemy);
+	return spawn(type, pick_spawn_point());
+}
+
+Enemy*
+Spawner::spawn(EnemyType type, const Point &pos) {
+	DataCenter *DC = DataCenter::get_instance();
+	Enemy *enemy = Enemy::create(type, pos);
+	enemy->scale_HP(HP_multiplier(DC->play_time));
+	DC->enemies.push_back(enemy);
 	return enemy;
 }
 

@@ -10,10 +10,11 @@ namespace GoblinSetting {
 	 */
 	constexpr double radius = 18;
 	/**
-	 * @brief In the 150x150 frames the body is centered at about (74, 82) and the feet are at y = 100.
+	 * @brief In the 150x150 frames the body is centered at about (74, 82), its top is at y = 65 and the feet at y = 100.
 	 */
 	constexpr double sprite_offset_y = 7.5;
 	constexpr double foot_offset = 17.5;
+	constexpr double body_top = 17;
 
 	constexpr int HP = 30;
 	constexpr double speed = 150;
@@ -40,6 +41,7 @@ Goblin::Goblin(const Point &pos) : Enemy(EnemyType::GOBLIN, pos, GoblinSetting::
 	draw_scale = GoblinSetting::draw_scale;
 	sprite_offset_y = GoblinSetting::sprite_offset_y;
 	foot_offset = GoblinSetting::foot_offset;
+	body_top = GoblinSetting::body_top;
 	anim_idle = Animation(root + "idle.png", frame_size, frame_size, 8);
 	anim_move = Animation(root + "run.png", frame_size, frame_size, 5);
 	anim_attack = Animation(root + "attack.png", frame_size, frame_size, 5, false);

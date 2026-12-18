@@ -4,6 +4,7 @@
 #include "../enemies/Enemy.h"
 #include "../enemies/Spawner.h"
 #include "../projectiles/Projectile.h"
+#include "../effects/Effect.h"
 #include "../core/Camera.h"
 #include "../core/GameMath.h"
 #include "../core/WorldMap.h"
@@ -34,6 +35,7 @@ OperationCenter::update() {
 	DC->hero->update();
 	for(Enemy *enemy : DC->enemies) enemy->update();
 	for(Projectile *p : DC->projectiles) p->update();
+	for(Effect *e : DC->effects) e->update();
 	handle_projectile_hits();
 	separate_characters();
 	remove_finished();
@@ -48,18 +50,15 @@ OperationCenter::handle_projectile_hits() {
 		if(!p->is_alive()) continue;
 		if(p->get_faction() == Faction::PLAYER) {
 			for(Enemy *enemy : DC->enemies) {
-				if(enemy->is_dying() || !p->can_hit(*enemy)) continue;
-				if(!p->shape->overlap(*enemy->shape)) continue;
-				enemy->take_damage(p->get_damage(), p->get_angle(), OperationSetting::projectile_knockback);
-				p->register_hit(*enemy);
+				if(enemy->is_dying() || !p->can_hit(*enemy) || !p->hits(*enemy)) continue;
+				const HitResult result = enemy->take_damage(p->get_damage(), p->get_angle(), OperationSetting::projectile_knockback);
+				p->after_hit(*enemy, result);
 				if(!p->is_alive()) break;
 			}
 		} else {
-			if(!p->can_hit(hero) || !p->shape->overlap(*hero.shape)) continue;
-			// The shot comes from behind the projectile, so a block toward it covers it.
-			const Point source = GameMath::offset(p->get_position(), p->get_angle(), -100);
-			if(hero.take_hit(p->get_damage(), source) != HitResult::IGNORED)
-				p->destroy();
+			if(!p->can_hit(hero) || !p->hits(hero)) continue;
+			// A block works when the hero faces where the shot comes from.
+			p->after_hit(hero, hero.take_hit(p->get_damage(), p->get_source()));
 		}
 	}
 }
@@ -119,6 +118,12 @@ OperationCenter::remove_finished() {
 		delete p;
 		return true;
 	}), projectiles.end());
+	std::vector<Effect*> &effects = DC->effects;
+	effects.erase(std::remove_if(effects.begin(), effects.end(), [](Effect *e) {
+		if(!e->is_finished()) return false;
+		delete e;
+		return true;
+	}), effects.end());
 }
 
 /**
@@ -142,5 +147,6 @@ OperationCenter::draw() {
 	});
 	for(Entity *c : characters) c->draw();
 	for(Projectile *p : DC->projectiles) p->draw();
+	for(Effect *e : DC->effects) e->draw();
 	DC->hero->draw_weapon();
 }

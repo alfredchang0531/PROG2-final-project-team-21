@@ -1,5 +1,5 @@
 #include "Projectile.h"
-#include "../core/Entity.h"
+#include "../core/GameMath.h"
 #include "../data/DataCenter.h"
 #include "../shapes/Circle.h"
 #include <allegro5/allegro_primitives.h>
@@ -22,10 +22,32 @@ Projectile::update() {
 	shape->update_center_x(shape->center_x() + dx);
 	shape->update_center_y(shape->center_y() + dy);
 	remaining_range -= std::sqrt(dx * dx + dy * dy);
-	if(remaining_range <= 0) alive = false;
-	// gone once it leaves the world
+	// gone after its range, or once it leaves the world
 	const Point p = get_position();
-	if(p.x < 0 || p.y < 0 || p.x > DC->world_width || p.y > DC->world_height) alive = false;
+	const bool outside = p.x < 0 || p.y < 0 || p.x > DC->world_width || p.y > DC->world_height;
+	if(remaining_range <= 0 || outside) destroy();
+}
+
+bool
+Projectile::hits(const Entity &target) const {
+	return shape->overlap(*target.shape);
+}
+
+Point
+Projectile::get_source() const {
+	return GameMath::offset(get_position(), angle, -100);
+}
+
+void
+Projectile::after_hit(const Entity &target, HitResult result) {
+	switch(result) {
+		case HitResult::IGNORED: return;
+		case HitResult::BLOCKED: destroy(); return;
+		case HitResult::HIT: break;
+	}
+	remember_hit(target);
+	if(pierce_left > 0) --pierce_left;
+	else destroy();
 }
 
 Point
@@ -39,10 +61,15 @@ Projectile::can_hit(const Entity &target) const {
 }
 
 void
-Projectile::register_hit(const Entity &target) {
+Projectile::remember_hit(const Entity &target) {
 	hit_ids.push_back(target.get_id());
-	if(pierce_left > 0) --pierce_left;
-	else alive = false;
+}
+
+void
+Projectile::destroy() {
+	if(!alive) return;
+	alive = false;
+	on_destroy();
 }
 
 void

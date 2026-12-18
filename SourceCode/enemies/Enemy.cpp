@@ -1,8 +1,14 @@
 #include "Enemy.h"
 #include "Goblin.h"
+#include "Mushroom.h"
+#include "Skeleton.h"
+#include "FlyingEye.h"
 #include "../hero/Hero.h"
+#include "../core/Camera.h"
+#include "../core/GameMath.h"
 #include "../core/WorldMap.h"
 #include "../data/DataCenter.h"
+#include "../shapes/Rectangle.h"
 #include "../Utils.h"
 #include <allegro5/allegro_primitives.h>
 #include <algorithm>
@@ -30,6 +36,9 @@ Enemy*
 Enemy::create(EnemyType type, const Point &pos) {
 	switch(type) {
 		case EnemyType::GOBLIN: return new Goblin(pos);
+		case EnemyType::MUSHROOM: return new Mushroom(pos);
+		case EnemyType::SKELETON: return new Skeleton(pos);
+		case EnemyType::FLYING_EYE: return new FlyingEye(pos);
 		case EnemyType::ENEMYTYPE_MAX: break;
 	}
 	GAME_ASSERT(false, "enemy type error.");
@@ -42,18 +51,19 @@ Animation&
 Enemy::current_animation() {
 	switch(state) {
 		case State::ATTACK: return anim_attack;
+		case State::SKILL: return skill_animation();
 		case State::HURT: return anim_hurt;
 		case State::DYING: return anim_death;
 		case State::CHASE: break;
 	}
-	const Hero *hero = DataCenter::get_instance()->hero;
-	return (hero != nullptr && hero->is_dead()) ? anim_idle : anim_move;
+	return walking ? anim_move : anim_idle;
 }
 
 void
 Enemy::update() {
 	DataCenter *DC = DataCenter::get_instance();
 	Hero &hero = *DC->hero;
+	++age;
 	if(flash_timer > 0) --flash_timer;
 	if(cooldown_timer > 0) --cooldown_timer;
 	apply_knockback();
@@ -67,6 +77,10 @@ Enemy::update() {
 			anim_hurt.update();
 			if(anim_hurt.is_finished()) state = State::CHASE;
 			break;
+		} case State::SKILL: {
+			skill_animation().update();
+			if(!update_skill(hero)) state = State::CHASE;
+			break;
 		} case State::ATTACK: {
 			anim_attack.update();
 			if(!attack_done && anim_attack.get_frame() >= hit_frame) {
@@ -79,16 +93,24 @@ Enemy::update() {
 			}
 			break;
 		} case State::CHASE: {
-			current_animation().update();
-			if(hero.is_dead()) break;
-			face_left = hero.get_position().x < get_position().x;
-			if(cooldown_timer == 0 && should_attack(hero)) {
-				state = State::ATTACK;
-				anim_attack.reset();
-				attack_done = false;
-			} else {
-				chase(hero);
+			walking = false;
+			if(!hero.is_dead()) {
+				face_toward(hero.get_position());
+				if(want_skill(hero)) {
+					state = State::SKILL;
+					skill_animation().reset();
+					on_skill_start();
+				} else if(cooldown_timer == 0 && should_attack(hero)) {
+					state = State::ATTACK;
+					anim_attack.reset();
+					attack_done = false;
+					on_attack_start(hero);
+				} else {
+					chase(hero);
+				}
 			}
+			// The new state's animation starts on the next frame.
+			if(state == State::CHASE) current_animation().update();
 			break;
 		}
 	}
@@ -109,20 +131,50 @@ Enemy::apply_knockback() {
 
 void
 Enemy::chase(const Hero &hero) {
-	DataCenter *DC = DataCenter::get_instance();
 	const Point p = get_position();
 	const Point h = hero.get_position();
 	const double d = Point::dist(p, h);
 	// Stop a little inside attack range instead of pushing into the hero.
 	const double stop = attack_range * 0.8;
 	if(d <= stop) return;
-	const double step = std::min(speed / DC->FPS, d - stop);
-	set_position(Point{p.x + (h.x - p.x) / d * step, p.y + (h.y - p.y) / d * step});
+	walk(GameMath::angle_to(p, h), std::min(speed / DataCenter::get_instance()->FPS, d - stop));
 }
 
 bool
 Enemy::should_attack(const Hero &hero) const {
 	return Point::dist(get_position(), hero.get_position()) <= attack_range;
+}
+
+void
+Enemy::on_attack_frame(Hero &hero) {
+	if(hero_in_reach(hero)) hero.take_hit(damage, get_position());
+}
+
+void
+Enemy::walk(double angle, double step) {
+	DataCenter *DC = DataCenter::get_instance();
+	set_position(DC->world->clamp(GameMath::offset(get_position(), angle, step), radius));
+	walking = true;
+}
+
+void
+Enemy::face_toward(const Point &target) {
+	const double dx = target.x - get_position().x;
+	// Keep the old facing when the target is straight above or below, so the sprite does not flicker.
+	if(std::abs(dx) > 1) face_left = dx < 0;
+}
+
+void
+Enemy::push(double angle, double speed) {
+	knock_vx = std::cos(angle) * speed;
+	knock_vy = std::sin(angle) * speed;
+}
+
+bool
+Enemy::on_screen(double margin) const {
+	const Rectangle v = DataCenter::get_instance()->camera->view();
+	const Point p = get_position();
+	return p.x >= v.x1 + margin && p.x <= v.x2 - margin && p.y >= v.y1 + margin && p.y <= v.y2 - margin;
 }
 
 bool
@@ -135,29 +187,28 @@ Enemy::hero_in_reach(const Hero &hero) const {
 	return ahead >= -hero.get_radius();
 }
 
-void
-Enemy::on_attack_frame(Hero &hero) {
-	if(hero_in_reach(hero)) hero.take_hit(damage, get_position());
-}
-
-void
+HitResult
 Enemy::take_damage(int damage, double angle, double knockback) {
-	if(state == State::DYING) return;
+	if(state == State::DYING) return HitResult::IGNORED;
 	HP -= damage;
 	flash_timer = EnemySetting::flash_frames;
-	knock_vx = std::cos(angle) * knockback;
-	knock_vy = std::sin(angle) * knockback;
+	push(angle, knockback);
 	if(HP <= 0) {
 		HP = 0;
 		state = State::DYING;
 		anim_death.reset();
 		fade_timer = EnemySetting::fade_frames;
-		return;
-	}
-	if(knockback >= EnemySetting::stagger_knockback) {
+	} else if(knockback >= EnemySetting::stagger_knockback) {
 		state = State::HURT;
 		anim_hurt.reset();
 	}
+	return HitResult::HIT;
+}
+
+void
+Enemy::scale_HP(double factor) {
+	max_HP = std::max(1, static_cast<int>(std::lround(max_HP * factor)));
+	HP = max_HP;
 }
 
 bool
@@ -178,18 +229,22 @@ Enemy::draw() {
 	float a = 1;
 	if(state == State::DYING && anim_death.is_finished())
 		a = static_cast<float>(fade_timer) / EnemySetting::fade_frames;
-	// shadow
+	// shadow on the ground
 	al_draw_filled_ellipse(p.x, p.y + foot_offset * s, radius * 0.8, radius * 0.3, al_map_rgba_f(0, 0, 0, 0.3f * a));
 	// red flash when hit (colors are premultiplied by alpha)
 	const ALLEGRO_COLOR tint = (flash_timer > 0)
 		? al_map_rgba_f(a, 0.4f * a, 0.4f * a, a)
 		: al_map_rgba_f(a, a, a, a);
-	current_animation().draw(p.x, p.y - sprite_offset_y * s, s, face_left, tint);
+	// The frame center is placed so that the body lands on the hit box.
+	const double cx = p.x - sprite_offset_x * s * (face_left ? -1 : 1);
+	const double cy = p.y - sprite_offset_y * s + sprite_bob();
+	current_animation().draw(cx, cy, s, face_left, tint);
+	if(state != State::DYING) draw_effects();
 	// HP bar once damaged
 	if(state != State::DYING && HP < max_HP) {
 		const double w = 36, h = 5;
 		const double x1 = p.x - w / 2;
-		const double y1 = p.y - radius - 18;
+		const double y1 = p.y - body_top * s - 10 + sprite_bob();
 		al_draw_filled_rectangle(x1, y1, x1 + w, y1 + h, al_map_rgb(40, 20, 20));
 		al_draw_filled_rectangle(x1, y1, x1 + w * HP / max_HP, y1 + h, al_map_rgb(220, 50, 50));
 	}

@@ -18,6 +18,15 @@ enum class Dir {
 Dir dir_from_vector(double dx, double dy);
 
 /**
+ * @brief What happened when an attack reached a character.
+ */
+enum class HitResult {
+	HIT,     // the character lost HP
+	BLOCKED, // stopped by a shield (the hero's sword block, the skeleton's shield)
+	IGNORED  // the character is invincible, dying or already dead
+};
+
+/**
  * @brief Base class of every character in the world (the hero and the enemies).
  * @details An Entity has a position, a circular hit box, and a facing direction.
  * The hit box (Object::shape) is a Circle centered on the entity's position.
