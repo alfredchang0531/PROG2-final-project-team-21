@@ -3,6 +3,9 @@
 #include "../hero/Hero.h"
 #include "../core/Camera.h"
 #include "../core/WorldMap.h"
+#include "../enemies/Enemy.h"
+#include "../enemies/Spawner.h"
+#include "../projectiles/Projectile.h"
 
 // fixed settings
 namespace DataSetting {
@@ -29,6 +32,9 @@ DataCenter::DataCenter() {
 	hero = nullptr;
 	camera = nullptr;
 	world = nullptr;
+	spawner = nullptr;
+	play_time = 0;
+	cheat_invincible = false;
 }
 
 DataCenter::~DataCenter() {
@@ -40,7 +46,14 @@ DataCenter::clear_level() {
 	delete hero;
 	delete camera;
 	delete world;
+	delete spawner;
 	hero = nullptr;
 	camera = nullptr;
 	world = nullptr;
+	spawner = nullptr;
+	for(Enemy *e : enemies) delete e;
+	enemies.clear();
+	for(Projectile *p : projectiles) delete p;
+	projectiles.clear();
+	play_time = 0;
 }

@@ -10,7 +10,9 @@ dir_from_vector(double dx, double dy) {
 	return (dy < 0) ? Dir::UP : Dir::DOWN;
 }
 
-Entity::Entity(const Point &pos, double radius) : radius(radius) {
+int Entity::next_id = 0;
+
+Entity::Entity(const Point &pos, double radius) : radius(radius), id(next_id++) {
 	shape.reset(new Circle{pos.x, pos.y, radius});
 }
 

@@ -1,0 +1,52 @@
+#include "Projectile.h"
+#include "../core/Entity.h"
+#include "../data/DataCenter.h"
+#include "../shapes/Circle.h"
+#include <allegro5/allegro_primitives.h>
+#include <algorithm>
+#include <cmath>
+
+Projectile::Projectile(const Point &pos, double angle, double speed, double range,
+	int damage, Faction faction, double radius, int pierce) :
+	angle(angle), vx(std::cos(angle) * speed), vy(std::sin(angle) * speed),
+	remaining_range(range), damage(damage), pierce_left(pierce), faction(faction), alive(true) {
+	shape.reset(new Circle{pos.x, pos.y, radius});
+}
+
+void
+Projectile::update() {
+	if(!alive) return;
+	DataCenter *DC = DataCenter::get_instance();
+	const double dx = vx / DC->FPS;
+	const double dy = vy / DC->FPS;
+	shape->update_center_x(shape->center_x() + dx);
+	shape->update_center_y(shape->center_y() + dy);
+	remaining_range -= std::sqrt(dx * dx + dy * dy);
+	if(remaining_range <= 0) alive = false;
+	// gone once it leaves the world
+	const Point p = get_position();
+	if(p.x < 0 || p.y < 0 || p.x > DC->world_width || p.y > DC->world_height) alive = false;
+}
+
+Point
+Projectile::get_position() const {
+	return Point{shape->center_x(), shape->center_y()};
+}
+
+bool
+Projectile::can_hit(const Entity &target) const {
+	return alive && std::find(hit_ids.begin(), hit_ids.end(), target.get_id()) == hit_ids.end();
+}
+
+void
+Projectile::register_hit(const Entity &target) {
+	hit_ids.push_back(target.get_id());
+	if(pierce_left > 0) --pierce_left;
+	else alive = false;
+}
+
+void
+Projectile::draw_hitbox() const {
+	const Circle *c = static_cast<const Circle*>(shape.get());
+	al_draw_circle(c->x, c->y, c->r, al_map_rgb(255, 0, 0), 1);
+}

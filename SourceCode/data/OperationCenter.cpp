@@ -1,25 +1,146 @@
 #include "OperationCenter.h"
 #include "DataCenter.h"
 #include "../hero/Hero.h"
+#include "../enemies/Enemy.h"
+#include "../enemies/Spawner.h"
+#include "../projectiles/Projectile.h"
 #include "../core/Camera.h"
+#include "../core/GameMath.h"
 #include "../core/WorldMap.h"
+#include <algorithm>
+#include <vector>
+
+// fixed settings
+namespace OperationSetting {
+	/**
+	 * @brief Knockback of a player projectile (pixels per second). Too weak to interrupt an enemy.
+	 */
+	constexpr double projectile_knockback = 120;
+}
 
 /**
- * @details The hero moves first, then the camera follows the hero's new position.
+ * @details Order: clock and spawner, the hero, enemies, projectiles, then interactions, cleanup,
+ * and finally the camera follows the hero's new position.
  */
-void OperationCenter::update() {
+void
+OperationCenter::update() {
 	DataCenter *DC = DataCenter::get_instance();
 	if(DC->hero == nullptr) return;
+	// The clock and the spawner stop once the hero dies.
+	if(!DC->hero->is_dead()) {
+		DC->play_time += 1 / DC->FPS;
+		if(DC->spawner != nullptr) DC->spawner->update();
+	}
 	DC->hero->update();
+	for(Enemy *enemy : DC->enemies) enemy->update();
+	for(Projectile *p : DC->projectiles) p->update();
+	handle_projectile_hits();
+	separate_characters();
+	remove_finished();
 	DC->camera->update(DC->hero->get_position());
+}
+
+void
+OperationCenter::handle_projectile_hits() {
+	DataCenter *DC = DataCenter::get_instance();
+	Hero &hero = *DC->hero;
+	for(Projectile *p : DC->projectiles) {
+		if(!p->is_alive()) continue;
+		if(p->get_faction() == Faction::PLAYER) {
+			for(Enemy *enemy : DC->enemies) {
+				if(enemy->is_dying() || !p->can_hit(*enemy)) continue;
+				if(!p->shape->overlap(*enemy->shape)) continue;
+				enemy->take_damage(p->get_damage(), p->get_angle(), OperationSetting::projectile_knockback);
+				p->register_hit(*enemy);
+				if(!p->is_alive()) break;
+			}
+		} else {
+			if(!p->can_hit(hero) || !p->shape->overlap(*hero.shape)) continue;
+			// The shot comes from behind the projectile, so a block toward it covers it.
+			const Point source = GameMath::offset(p->get_position(), p->get_angle(), -100);
+			if(hero.take_hit(p->get_damage(), source) != HitResult::IGNORED)
+				p->destroy();
+		}
+	}
+}
+
+/**
+ * @details Every pair of overlapping enemies moves apart by half the overlap each.
+ * The hero is never pushed: an enemy overlapping the hero moves out by the whole overlap.
+ */
+void
+OperationCenter::separate_characters() {
+	DataCenter *DC = DataCenter::get_instance();
+	std::vector<Enemy*> &enemies = DC->enemies;
+	for(size_t i = 0; i < enemies.size(); ++i) {
+		if(enemies[i]->is_dying()) continue;
+		for(size_t j = i + 1; j < enemies.size(); ++j) {
+			if(enemies[j]->is_dying()) continue;
+			Point a = enemies[i]->get_position();
+			Point b = enemies[j]->get_position();
+			const double min_d = enemies[i]->get_radius() + enemies[j]->get_radius();
+			double d = Point::dist(a, b);
+			if(d >= min_d) continue;
+			// Exactly on top of each other: pick any direction.
+			double nx = 1, ny = 0;
+			if(d > 1e-6) {
+				nx = (b.x - a.x) / d;
+				ny = (b.y - a.y) / d;
+			}
+			const double push = (min_d - d) / 2;
+			enemies[i]->set_position(DC->world->clamp(Point{a.x - nx * push, a.y - ny * push}, enemies[i]->get_radius()));
+			enemies[j]->set_position(DC->world->clamp(Point{b.x + nx * push, b.y + ny * push}, enemies[j]->get_radius()));
+		}
+	}
+	const Point h = DC->hero->get_position();
+	for(Enemy *enemy : enemies) {
+		if(enemy->is_dying()) continue;
+		const Point e = enemy->get_position();
+		const double min_d = enemy->get_radius() + DC->hero->get_radius();
+		const double d = Point::dist(h, e);
+		if(d >= min_d) continue;
+		const double angle = (d > 1e-6) ? GameMath::angle_to(h, e) : 0;
+		enemy->set_position(DC->world->clamp(GameMath::offset(h, angle, min_d), enemy->get_radius()));
+	}
+}
+
+void
+OperationCenter::remove_finished() {
+	DataCenter *DC = DataCenter::get_instance();
+	std::vector<Enemy*> &enemies = DC->enemies;
+	enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](Enemy *e) {
+		if(!e->is_dead()) return false;
+		delete e;
+		return true;
+	}), enemies.end());
+	std::vector<Projectile*> &projectiles = DC->projectiles;
+	projectiles.erase(std::remove_if(projectiles.begin(), projectiles.end(), [](Projectile *p) {
+		if(p->is_alive()) return false;
+		delete p;
+		return true;
+	}), projectiles.end());
 }
 
 /**
  * @details Called in world coordinates (Camera::apply). Things drawn later appear on top.
+ * Characters are drawn from top to bottom of the screen (by their feet), so the lower one is in front.
  */
-void OperationCenter::draw() {
+void
+OperationCenter::draw() {
 	DataCenter *DC = DataCenter::get_instance();
 	if(DC->hero == nullptr) return;
 	DC->world->draw(DC->camera->view());
-	DC->hero->draw();
+	// dying enemies lie under everyone else
+	std::vector<Entity*> characters;
+	characters.push_back(DC->hero);
+	for(Enemy *enemy : DC->enemies) {
+		if(enemy->is_dying()) enemy->draw();
+		else characters.push_back(enemy);
+	}
+	std::stable_sort(characters.begin(), characters.end(), [](const Entity *a, const Entity *b) {
+		return a->get_sort_y() < b->get_sort_y();
+	});
+	for(Entity *c : characters) c->draw();
+	for(Projectile *p : DC->projectiles) p->draw();
+	DC->hero->draw_weapon();
 }

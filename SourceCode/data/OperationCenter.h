@@ -3,9 +3,9 @@
 
 /**
  * @brief Class that defines functions for all object operations.
- * @details Object self-update, draw, and object-to-object interact functions are defined here.
- * It currently updates and draws the hero, camera and world map; enemy, projectile and item operations
- * (collisions, pickups, removing dead objects) will be added here.
+ * @details Object self-update, draw, and object-to-object interactions are handled here:
+ * projectiles hitting characters, enemies pushing each other apart, and removing finished objects.
+ * Melee attacks (the sword, enemy stabs) are handled by the attacker itself.
  */
 class OperationCenter
 {
@@ -26,6 +26,18 @@ public:
 	void draw();
 private:
 	OperationCenter() {}
+	/**
+	 * @brief Player projectiles damage enemies, enemy projectiles damage the hero.
+	 */
+	void handle_projectile_hits();
+	/**
+	 * @brief Push overlapping enemies apart, and push enemies out of the hero, so they do not stack up.
+	 */
+	void separate_characters();
+	/**
+	 * @brief Delete enemies whose death animation is over and projectiles that are gone.
+	 */
+	void remove_finished();
 };
 
 #endif

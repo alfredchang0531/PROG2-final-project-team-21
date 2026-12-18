@@ -2,16 +2,20 @@
 #define DATACENTER_H_INCLUDED
 
 #include <allegro5/keycodes.h>
+#include <vector>
 #include "../shapes/Point.h"
 
 class Hero;
 class Camera;
 class WorldMap;
+class Enemy;
+class Projectile;
+class Spawner;
 
 /**
  * @brief Stores generic global data and relatively small data structures.
  * @details The globally used data such as FPS (frames per second), window size, and states of input devices (mouse and keyboard).
- * It also owns the objects of the running level (hero, camera, world map); enemies, projectiles and items will be added here.
+ * It also owns the objects of the running level: hero, camera, world map, enemies, projectiles and the spawner.
  * ALLEGRO_BITMAP, fonts and sounds are managed by the other center objects.
  */
 class DataCenter
@@ -69,6 +73,10 @@ public:
 	 * @see Game::game_update()
 	 */
 	bool prev_mouse_state[MOUSE_BUTTON_MAX];
+	/**
+	 * @brief Whether a key went down in this frame (held keys count only once).
+	 */
+	bool key_pressed(int keycode) const { return key_state[keycode] && !prev_key_state[keycode]; }
 public:
 	/**
 	 * @brief The player character. nullptr outside a level.
@@ -82,6 +90,26 @@ public:
 	 * @brief The playing field. nullptr outside a level.
 	 */
 	WorldMap *world;
+	/**
+	 * @brief Living enemies. Removed by OperationCenter after their death animation.
+	 */
+	std::vector<Enemy*> enemies;
+	/**
+	 * @brief Flying arrows and enemy shots.
+	 */
+	std::vector<Projectile*> projectiles;
+	/**
+	 * @brief Creates enemies over time. nullptr outside a level.
+	 */
+	Spawner *spawner;
+	/**
+	 * @brief Seconds survived in the current level (does not count while paused).
+	 */
+	double play_time;
+	/**
+	 * @brief Cheat: the hero ignores all damage. Toggled with F1.
+	 */
+	bool cheat_invincible;
 	/**
 	 * @brief Delete all objects of the current level (used before starting a new one and on exit).
 	 */

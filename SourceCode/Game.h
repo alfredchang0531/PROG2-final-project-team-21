@@ -3,6 +3,7 @@
 
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
+#include "ui/HUD.h"
 
 /**
  * @brief Main class that runs the whole game.
@@ -20,18 +21,23 @@ public:
 	void game_draw();
 private:
 	/**
-	 * @brief Create a fresh world, hero and camera. Any previous level is deleted first.
+	 * @brief Create a fresh world, hero, camera and spawner. Any previous level is deleted first.
 	 */
 	void start_level();
+	/**
+	 * @brief Draw the running level: the world in world coordinates, then the HUD on top.
+	 */
+	void draw_level();
 private:
 	/**
 	 * @brief States of the game process in game_update.
 	 * @see Game::game_update()
 	 */
 	enum class STATE {
-		START, // -> LEVEL
-		LEVEL, // -> PAUSE, END
-		PAUSE, // -> LEVEL
+		START,     // -> LEVEL
+		LEVEL,     // -> PAUSE, GAME_OVER, END
+		PAUSE,     // -> LEVEL
+		GAME_OVER, // -> LEVEL (restart)
 		END
 	};
 	STATE state;
@@ -51,6 +57,11 @@ private:
 	 * @brief Looping background music. nullptr until the level starts.
 	 */
 	ALLEGRO_SAMPLE_INSTANCE *bgm;
+	HUD hud;
+	/**
+	 * @brief Frames since the hero's death animation ended. The game over screen appears after a short delay.
+	 */
+	int game_over_timer;
 private:
 	ALLEGRO_DISPLAY *display;
 	ALLEGRO_TIMER *timer;

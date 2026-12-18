@@ -41,12 +41,25 @@ public:
 	double get_radius() const { return radius; }
 	Dir get_facing() const { return facing; }
 	/**
+	 * @brief Unique number of this entity.
+	 * @details Attacks remember which entities they already hit by id: a pointer could be reused by a new entity after the old one is deleted.
+	 */
+	int get_id() const { return id; }
+	/**
+	 * @brief Y coordinate of the entity's feet. Entities are drawn from the smallest value to the largest,
+	 * so characters lower on the screen appear in front.
+	 */
+	virtual double get_sort_y() const { return get_position().y + radius; }
+	/**
 	 * @brief Draw the hit box outline (debug view, toggled with F3).
 	 */
 	void draw_hitbox() const;
 protected:
 	double radius;
 	Dir facing = Dir::DOWN;
+private:
+	int id;
+	static int next_id;
 };
 
 #endif
