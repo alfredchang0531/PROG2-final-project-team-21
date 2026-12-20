@@ -21,6 +21,15 @@ public:
 	ALLEGRO_BITMAP *get(const std::string &path);
 	ALLEGRO_BITMAP *get(const char *path) { return get(std::string{path}); }
 	bool erase(const std::string &path);
+	/**
+	 * @brief The bitmap stored under key, or nullptr. Unlike get(), it never loads a file.
+	 */
+	ALLEGRO_BITMAP *find(const std::string &key) const;
+	/**
+	 * @brief Store a bitmap made in code (e.g. a recolored copy of an image) under key, so it is freed with the others.
+	 * @details A bitmap already stored under that key is freed first.
+	 */
+	void put(const std::string &key, ALLEGRO_BITMAP *bitmap);
 private:
 	ImageCenter() {}
 	/**

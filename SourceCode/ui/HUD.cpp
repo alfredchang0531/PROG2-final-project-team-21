@@ -146,10 +146,10 @@ HUD::draw_buffs(double y) const {
 		const Buff b = static_cast<Buff>(i);
 		const int left = DC->hero->buff_frames_left(b);
 		if(left == 0) continue;
-		Potion::draw_bottle(x + 11, y + 16, b, 0.9);
+		Potion::draw_bottle(x + 12, y + 15, b, 0.8);
 		char text[32];
 		snprintf(text, sizeof(text), "%s %ds", BuffInfo::name(b), static_cast<int>(std::ceil(left / DC->FPS)));
-		draw_shadow_text(normal, BuffInfo::color(b), x + 26, y + 16 - al_get_font_line_height(normal) / 2., ALLEGRO_ALIGN_LEFT, text);
+		draw_shadow_text(normal, BuffInfo::color(b), x + 29, y + 16 - al_get_font_line_height(normal) / 2., ALLEGRO_ALIGN_LEFT, text);
 		x += buff_slot_width;
 	}
 }

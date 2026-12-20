@@ -27,6 +27,18 @@ ImageCenter::get(const std::string &path) {
 	}
 }
 
+ALLEGRO_BITMAP*
+ImageCenter::find(const std::string &key) const {
+	const auto it = bitmaps.find(key);
+	return it == bitmaps.end() ? nullptr : it->second;
+}
+
+void
+ImageCenter::put(const std::string &key, ALLEGRO_BITMAP *bitmap) {
+	erase(key);
+	bitmaps[key] = bitmap;
+}
+
 /**
  * @brief Remove a bitmap.
  * @param path the image path.
