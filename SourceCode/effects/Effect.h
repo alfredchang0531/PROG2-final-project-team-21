@@ -18,6 +18,10 @@ public:
 	 */
 	virtual void draw() const = 0;
 	/**
+	 * @brief Drawn in world coordinates, under every character (e.g. a glowing circle on the ground). Default: nothing.
+	 */
+	virtual void draw_ground() const {}
+	/**
 	 * @brief Whether the effect is over and can be deleted.
 	 */
 	virtual bool is_finished() const = 0;

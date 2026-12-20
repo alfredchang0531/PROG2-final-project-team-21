@@ -6,6 +6,7 @@
 /**
  * @brief The information drawn over the game while playing (in screen coordinates):
  * the EXP bar with the level, hearts, equipped weapon, survival time, the cheat indicator and the control hints.
+ * During the boss fight it adds the boss's HP bar, the warning before it appears and its announcements.
  */
 class HUD
 {
@@ -26,6 +27,14 @@ public:
 private:
 	void draw_exp_bar() const;
 	void draw_hearts() const;
+	/**
+	 * @brief The boss's name and HP bar, under the clock. Returns the y just below it.
+	 */
+	double draw_boss_bar(double y) const;
+	/**
+	 * @brief The warning before the boss appears, or the boss's current announcement, in the upper middle of the screen.
+	 */
+	void draw_boss_message() const;
 	void draw_debug_info() const;
 };
 

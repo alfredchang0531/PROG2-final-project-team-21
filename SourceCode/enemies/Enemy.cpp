@@ -3,6 +3,8 @@
 #include "Mushroom.h"
 #include "Skeleton.h"
 #include "FlyingEye.h"
+#include "Healer.h"
+#include "SkeletonKing.h"
 #include "../hero/Hero.h"
 #include "../core/Camera.h"
 #include "../core/GameMath.h"
@@ -49,6 +51,8 @@ Enemy::create(EnemyType type, const Point &pos) {
 		case EnemyType::MUSHROOM: return new Mushroom(pos);
 		case EnemyType::SKELETON: return new Skeleton(pos);
 		case EnemyType::FLYING_EYE: return new FlyingEye(pos);
+		case EnemyType::HEALER: return new Healer(pos);
+		case EnemyType::SKELETON_KING: return new SkeletonKing(pos);
 		case EnemyType::ENEMYTYPE_MAX: break;
 	}
 	GAME_ASSERT(false, "enemy type error.");
@@ -67,6 +71,12 @@ Enemy::current_animation() {
 		case State::CHASE: break;
 	}
 	return walking ? anim_move : anim_idle;
+}
+
+const Animation&
+Enemy::current_animation() const {
+	// skill_animation() is not const, so reuse the non-const version.
+	return const_cast<Enemy*>(this)->current_animation();
 }
 
 void
@@ -208,6 +218,7 @@ Enemy::take_damage(int damage, double angle, double knockback) {
 		state = State::DYING;
 		anim_death.reset();
 		fade_timer = EnemySetting::fade_frames;
+		++DataCenter::get_instance()->kills;
 		drop_loot();
 	} else if(knockback >= EnemySetting::stagger_knockback) {
 		state = State::HURT;
@@ -234,9 +245,25 @@ Enemy::scale_HP(double factor) {
 	HP = max_HP;
 }
 
+void
+Enemy::kill() {
+	if(state == State::DYING) return;
+	HP = 0;
+	state = State::DYING;
+	anim_death.reset();
+	fade_timer = EnemySetting::fade_frames;
+}
+
+void
+Enemy::vanish() {
+	HP = 0;
+	state = State::DYING;
+	gone = true;
+}
+
 bool
 Enemy::is_dead() const {
-	return state == State::DYING && anim_death.is_finished() && fade_timer == 0;
+	return gone || (state == State::DYING && anim_death.is_finished() && fade_timer == 0);
 }
 
 double
@@ -254,17 +281,18 @@ Enemy::draw() {
 		a = static_cast<float>(fade_timer) / EnemySetting::fade_frames;
 	// shadow on the ground
 	al_draw_filled_ellipse(p.x, p.y + foot_offset * s, radius * 0.8, radius * 0.3, al_map_rgba_f(0, 0, 0, 0.3f * a));
-	// red flash when hit (colors are premultiplied by alpha)
+	// own color, with a red flash when hit (colors are premultiplied by alpha)
+	const float flash = (flash_timer > 0) ? 0.4f : 1;
 	const ALLEGRO_COLOR tint = (flash_timer > 0)
-		? al_map_rgba_f(a, 0.4f * a, 0.4f * a, a)
-		: al_map_rgba_f(a, a, a, a);
+		? al_map_rgba_f(a, tint_g * flash * a, tint_b * flash * a, a)
+		: al_map_rgba_f(tint_r * a, tint_g * a, tint_b * a, a);
 	// The frame center is placed so that the body lands on the hit box.
 	const double cx = p.x - sprite_offset_x * s * (face_left ? -1 : 1);
 	const double cy = p.y - sprite_offset_y * s + sprite_bob();
 	current_animation().draw(cx, cy, s, face_left, tint);
 	if(state != State::DYING) draw_effects();
 	// HP bar once damaged
-	if(state != State::DYING && HP < max_HP) {
+	if(show_HP_bar && state != State::DYING && HP < max_HP) {
 		const double w = 36, h = 5;
 		const double x1 = p.x - w / 2;
 		const double y1 = p.y - body_top * s - 10 + sprite_bob();

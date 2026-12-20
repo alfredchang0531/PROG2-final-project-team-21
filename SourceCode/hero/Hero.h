@@ -89,8 +89,9 @@ public:
 	 * @brief Called when an enemy attack or projectile reaches the hero.
 	 * @param damage hearts to lose.
 	 * @param attacker where the attack comes from (decides whether the block covers it).
+	 * @param blockable false for attacks the sword cannot block (the boss's meteors).
 	 */
-	HitResult take_hit(int damage, const Point &attacker);
+	HitResult take_hit(int damage, const Point &attacker, bool blockable = true);
 	/**
 	 * @brief Restore hearts, up to the maximum.
 	 */

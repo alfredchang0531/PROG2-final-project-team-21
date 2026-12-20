@@ -63,6 +63,10 @@ public:
 	 * @param blocker the character whose block sent it back.
 	 */
 	virtual void reflect(const Entity &blocker, int new_damage);
+	/**
+	 * @brief Whether a shield (the hero's sword block) can stop this projectile. Default: yes.
+	 */
+	virtual bool blockable() const { return true; }
 	bool is_alive() const { return alive; }
 	Faction get_faction() const { return faction; }
 	int get_damage() const { return damage; }

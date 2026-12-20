@@ -195,10 +195,10 @@ Hero::switch_weapon() {
 }
 
 HitResult
-Hero::take_hit(int damage, const Point &attacker) {
+Hero::take_hit(int damage, const Point &attacker, bool blockable) {
 	if(dead) return HitResult::IGNORED;
 	// The block works even while invincible, so the shield always reacts.
-	if(get_weapon().blocks(*this, GameMath::angle_to(get_position(), attacker))) {
+	if(blockable && get_weapon().blocks(*this, GameMath::angle_to(get_position(), attacker))) {
 		block_flash = HeroSetting::block_flash_frames;
 		return HitResult::BLOCKED;
 	}

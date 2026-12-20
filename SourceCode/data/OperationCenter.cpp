@@ -3,6 +3,7 @@
 #include "../hero/Hero.h"
 #include "../enemies/Enemy.h"
 #include "../enemies/Spawner.h"
+#include "../enemies/SkeletonKing.h"
 #include "../projectiles/Projectile.h"
 #include "../effects/Effect.h"
 #include "../pickups/Pickup.h"
@@ -33,13 +34,16 @@ void
 OperationCenter::update() {
 	DataCenter *DC = DataCenter::get_instance();
 	if(DC->hero == nullptr) return;
-	// The clock and the spawner stop once the hero dies.
-	if(!DC->hero->is_dead()) {
+	// The clock and the spawner stop once the hero dies or the boss is beaten.
+	const bool boss_beaten = DC->spawner != nullptr && DC->spawner->boss_defeated();
+	if(!DC->hero->is_dead() && !boss_beaten) {
 		DC->play_time += 1 / DC->FPS;
 		if(DC->spawner != nullptr) DC->spawner->update();
 	}
 	DC->hero->update();
-	for(Enemy *enemy : DC->enemies) enemy->update();
+	// By index: the boss summons enemies during its update, which would break a range-for
+	// (the new ones are updated later in this same loop).
+	for(size_t i = 0; i < DC->enemies.size(); ++i) DC->enemies[i]->update();
 	for(Projectile *p : DC->projectiles) p->update();
 	for(Effect *e : DC->effects) e->update();
 	for(Pickup *p : DC->pickups) p->update();
@@ -69,7 +73,7 @@ OperationCenter::handle_projectile_hits() {
 		} else {
 			if(!p->can_hit(hero) || !p->hits(hero)) continue;
 			// A block works when the hero faces where the shot comes from.
-			const HitResult result = hero.take_hit(p->get_damage(), p->get_source());
+			const HitResult result = hero.take_hit(p->get_damage(), p->get_source(), p->blockable());
 			if(result == HitResult::BLOCKED && hero.stats.block_reflect) p->reflect(hero, reflect_damage);
 			else p->after_hit(hero, result);
 		}
@@ -120,8 +124,9 @@ void
 OperationCenter::remove_finished() {
 	DataCenter *DC = DataCenter::get_instance();
 	std::vector<Enemy*> &enemies = DC->enemies;
-	enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](Enemy *e) {
+	enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [DC](Enemy *e) {
 		if(!e->is_dead()) return false;
+		if(e == DC->boss) DC->boss = nullptr;
 		delete e;
 		return true;
 	}), enemies.end());
@@ -147,6 +152,7 @@ OperationCenter::remove_finished() {
 
 /**
  * @details Called in world coordinates (Camera::apply). Things drawn later appear on top.
+ * The ground layer (warning circles, aim fans) comes first, so every character stands on it.
  * Characters are drawn from top to bottom of the screen (by their feet), so the lower one is in front.
  */
 void
@@ -154,6 +160,9 @@ OperationCenter::draw() {
 	DataCenter *DC = DataCenter::get_instance();
 	if(DC->hero == nullptr) return;
 	DC->world->draw(DC->camera->view());
+	for(Effect *e : DC->effects) e->draw_ground();
+	for(Projectile *p : DC->projectiles) p->draw_ground();
+	for(Enemy *enemy : DC->enemies) if(!enemy->is_dying()) enemy->draw_ground();
 	// dying enemies lie under everyone else, and their drops on top of them
 	std::vector<Entity*> characters;
 	characters.push_back(DC->hero);

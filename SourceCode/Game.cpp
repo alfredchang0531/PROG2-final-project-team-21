@@ -26,6 +26,10 @@ constexpr char background_sound_path[] = "./assets/sound/BackgroundMusic.ogg";
  * @brief Frames between the end of the hero's death animation and the game over screen.
  */
 constexpr int game_over_delay = 60;
+/**
+ * @brief Frames between the boss's death and the victory screen (its death animation and fade take about 1.6 s).
+ */
+constexpr int victory_delay = 150;
 
 /**
  * @brief Game entry.
@@ -84,7 +88,7 @@ Game::execute() {
  */
 Game::Game(bool testMode) :
 	game_icon(nullptr), background(nullptr),
-	start_sound_played(false), start_screen_end_time(0), bgm(nullptr), game_over_timer(0) {
+	start_sound_played(false), start_screen_end_time(0), bgm(nullptr), game_over_timer(0), victory_timer(0) {
 	DataCenter *DC = DataCenter::get_instance();
 	GAME_ASSERT(al_init(), "failed to initialize allegro.");
 
@@ -170,6 +174,7 @@ Game::start_level() {
 	DC->spawner = new Spawner();
 	upgrades.reset();
 	game_over_timer = 0;
+	victory_timer = 0;
 	debug_log("<Game> level started.\n");
 }
 
@@ -210,10 +215,14 @@ Game::game_update() {
 				DC->cheat_invincible = !DC->cheat_invincible;
 				debug_log("<Game> invincible cheat %s\n", DC->cheat_invincible ? "on" : "off");
 			}
-			// Debug view only: keys 1-4 spawn a goblin / mushroom / skeleton / flying eye at the mouse,
+			if(DC->key_pressed(ALLEGRO_KEY_F2)) {
+				DC->spawner->skip_to_boss();
+				debug_log("<Game> skip to boss cheat, time %.0f s\n", DC->play_time);
+			}
+			// Debug view only: keys 1-5 spawn a goblin / mushroom / skeleton / flying eye / healer at the mouse,
 			// L gives exactly the EXP the next level needs.
 			if(DC->debug_mode && !DC->hero->is_dead()) {
-				for(int i = 0; i < static_cast<int>(EnemyType::ENEMYTYPE_MAX); ++i) {
+				for(int i = 0; i < static_cast<int>(EnemyType::SKELETON_KING); ++i) {
 					if(!DC->key_pressed(ALLEGRO_KEY_1 + i)) continue;
 					const Point at = DC->world->clamp(DC->camera->screen_to_world(DC->mouse), 30);
 					DC->spawner->spawn(static_cast<EnemyType>(i), at);
@@ -226,6 +235,9 @@ Game::game_update() {
 			if(DC->hero->death_animation_finished() && ++game_over_timer >= game_over_delay) {
 				debug_log("<Game> state: change to GAME_OVER\n");
 				state = STATE::GAME_OVER;
+			} else if(!DC->hero->is_dead() && DC->spawner->boss_defeated() && ++victory_timer >= victory_delay) {
+				debug_log("<Game> state: change to VICTORY\n");
+				state = STATE::VICTORY;
 			} else if(!DC->hero->is_dead() && DC->key_pressed(ALLEGRO_KEY_ESCAPE)) {
 				SC->toggle_playing(bgm);
 				debug_log("<Game> state: change to PAUSE\n");
@@ -256,11 +268,15 @@ Game::game_update() {
 				state = STATE::END;
 			}
 			break;
-		} case STATE::GAME_OVER: {
+		} case STATE::GAME_OVER:
+		case STATE::VICTORY: {
 			if(DC->key_pressed(ALLEGRO_KEY_R)) {
 				start_level();
 				debug_log("<Game> state: change to LEVEL\n");
 				state = STATE::LEVEL;
+			} else if(DC->key_pressed(ALLEGRO_KEY_Q)) {
+				debug_log("<Game> state: change to END\n");
+				state = STATE::END;
 			}
 			break;
 		} case STATE::END: {
@@ -269,9 +285,10 @@ Game::game_update() {
 	}
 	if(state != STATE::PAUSE) SC->update();
 	// The world only moves while playing (and on the game over screen, behind the text).
-	// It stays frozen on the start, pause and level-up screens.
+	// It stays frozen on the start, pause, level-up and victory screens.
 	if(state == STATE::LEVEL || state == STATE::GAME_OVER) OC->update();
-	if(state == STATE::LEVEL) check_level_up();
+	// No more level-ups once the boss is beaten: the victory screen is coming.
+	if(state == STATE::LEVEL && !DC->spawner->boss_defeated()) check_level_up();
 	// game_update is finished. The states of current frame will be previous states of the next frame.
 	memcpy(DC->prev_key_state, DC->key_state, sizeof(DC->key_state));
 	memcpy(DC->prev_mouse_state, DC->mouse_state, sizeof(DC->mouse_state));
@@ -319,23 +336,11 @@ Game::game_draw() {
 			draw_level(false);
 			pause_screen.draw(upgrades, *DC->hero, DC->play_time);
 			break;
-		} case STATE::GAME_OVER: {
-			draw_level();
-			al_draw_filled_rectangle(0, 0, DC->window_width, DC->window_height, al_map_rgba(0, 0, 0, 160));
-			ALLEGRO_FONT *medium_font = FC->caviar_dreams[FontSize::MEDIUM];
-			const double line = al_get_font_line_height(title_font);
-			char time_text[16];
-			HUD::format_time(DC->play_time, time_text, sizeof(time_text));
-			al_draw_text(
-				title_font, al_map_rgb(220, 40, 40),
-				cx, cy - line, ALLEGRO_ALIGN_CENTRE, "GAME OVER");
-			al_draw_textf(
-				medium_font, al_map_rgb(255, 255, 255),
-				cx, cy + 10, ALLEGRO_ALIGN_CENTRE, "Survived %s  -  reached level %d",
-				time_text, DC->hero->experience.get_level());
-			al_draw_text(
-				medium_font, al_map_rgb(255, 255, 255),
-				cx, cy + 10 + line, ALLEGRO_ALIGN_CENTRE, "Press R to restart");
+		} case STATE::GAME_OVER:
+		case STATE::VICTORY: {
+			// The result screen shows the same numbers, so the HUD is left out.
+			draw_level(false);
+			result_screen.draw(state == STATE::VICTORY, DC->play_time, DC->hero->experience.get_level(), DC->kills);
 			break;
 		} case STATE::END: {
 			break;

@@ -4,9 +4,11 @@
 #include "../data/ImageCenter.h"
 #include "../hero/Hero.h"
 #include "../enemies/Spawner.h"
+#include "../enemies/SkeletonKing.h"
 #include "../core/Camera.h"
 #include <allegro5/allegro_font.h>
 #include <allegro5/allegro_primitives.h>
+#include <cmath>
 #include <cstdio>
 
 // fixed settings
@@ -24,7 +26,16 @@ namespace HUDSetting {
 	constexpr double exp_bar_height = 18;
 	constexpr double top = exp_bar_height + margin;
 	constexpr char controls_hint[] =
-		"WASD move   Mouse aim   Left attack   Right aim/block   F switch weapon   ESC pause   F1 invincible   F3 debug";
+		"WASD move   Mouse aim   Left attack   Right aim/block   F switch weapon   ESC pause   F1 invincible   F2 skip to 4:50   F3 debug";
+	/**
+	 * @brief The boss's HP bar, centered under the clock.
+	 */
+	constexpr double boss_bar_width = 560;
+	constexpr double boss_bar_height = 16;
+	/**
+	 * @brief The warning and the boss's announcements are centered at this height (part of the window height).
+	 */
+	constexpr double message_height = 0.27;
 }
 
 void
@@ -60,10 +71,13 @@ HUD::draw() const {
 	char time_text[16];
 	format_time(DC->play_time, time_text, sizeof(time_text));
 	draw_shadow_text(FC->caviar_dreams[FontSize::LARGE], white, DC->window_width / 2., top, ALLEGRO_ALIGN_CENTRE, time_text);
+	double below_clock = top + 44;
+	if(DC->boss != nullptr && !DC->boss->is_dead()) below_clock = draw_boss_bar(below_clock);
 	if(DC->cheat_invincible) {
-		draw_shadow_text(medium, al_map_rgb(255, 220, 60), DC->window_width / 2., top + 44,
+		draw_shadow_text(medium, al_map_rgb(255, 220, 60), DC->window_width / 2., below_clock,
 			ALLEGRO_ALIGN_CENTRE, "INVINCIBLE (F1)");
 	}
+	draw_boss_message();
 
 	// control hints, bottom left
 	draw_shadow_text(small, white, margin, DC->window_height - margin - al_get_font_line_height(small),
@@ -85,6 +99,61 @@ HUD::draw_hearts() const {
 			: al_map_rgba_f(0.15f, 0.15f, 0.15f, 0.5f);
 		al_draw_tinted_scaled_bitmap(heart, tint, 0, 0, w, h,
 			margin + i * (w * heart_scale + heart_gap), top, w * heart_scale, h * heart_scale, 0);
+	}
+}
+
+double
+HUD::draw_boss_bar(double y) const {
+	using namespace HUDSetting;
+	DataCenter *DC = DataCenter::get_instance();
+	FontCenter *FC = FontCenter::get_instance();
+	const SkeletonKing &boss = *DC->boss;
+	ALLEGRO_FONT *name_font = FC->caviar_dreams[FontSize::MEDIUM];
+	ALLEGRO_FONT *small = FC->courier_new[FontSize::SMALL];
+	const double cx = DC->window_width / 2.;
+	draw_shadow_text(name_font, al_map_rgb(235, 190, 255), cx, y, ALLEGRO_ALIGN_CENTRE,
+		boss.is_enraged() ? "The Skeleton King  -  ENRAGED" : "The Skeleton King");
+	const double y1 = y + al_get_font_line_height(name_font) + 4;
+	const double x1 = cx - boss_bar_width / 2, x2 = cx + boss_bar_width / 2;
+	const double fill = static_cast<double>(boss.get_HP()) / boss.get_max_HP();
+	al_draw_filled_rectangle(x1 - 3, y1 - 3, x2 + 3, y1 + boss_bar_height + 3, al_map_rgb(0, 0, 0));
+	al_draw_filled_rectangle(x1, y1, x2, y1 + boss_bar_height, al_map_rgb(50, 15, 30));
+	// red, darker purple-red once enraged; lighter upper part for a little shine
+	const ALLEGRO_COLOR color = boss.is_enraged() ? al_map_rgb(190, 30, 110) : al_map_rgb(210, 40, 50);
+	al_draw_filled_rectangle(x1, y1, x1 + boss_bar_width * fill, y1 + boss_bar_height, color);
+	al_draw_filled_rectangle(x1, y1, x1 + boss_bar_width * fill, y1 + boss_bar_height * 0.35, al_premul_rgba(255, 255, 255, 60));
+	// mark at half HP, where the boss calls its army
+	al_draw_line(cx, y1 - 3, cx, y1 + boss_bar_height + 3, al_map_rgb(255, 230, 150), 2);
+	char text[32];
+	snprintf(text, sizeof(text), "%d / %d", boss.get_HP(), boss.get_max_HP());
+	draw_shadow_text(small, al_map_rgb(255, 255, 255), cx, y1 + (boss_bar_height - al_get_font_line_height(small)) / 2,
+		ALLEGRO_ALIGN_CENTRE, text);
+	return y1 + boss_bar_height + 10;
+}
+
+void
+HUD::draw_boss_message() const {
+	using namespace HUDSetting;
+	DataCenter *DC = DataCenter::get_instance();
+	FontCenter *FC = FontCenter::get_instance();
+	const double cx = DC->window_width / 2.;
+	const double y = DC->window_height * message_height;
+	if(DC->spawner != nullptr && DC->spawner->get_boss_stage() == BossStage::WARNING) {
+		ALLEGRO_FONT *large = FC->caviar_dreams[FontSize::LARGE];
+		// blinks twice a second
+		const double left = DC->spawner->warning_seconds_left();
+		const bool bright = static_cast<int>(left * 4) % 2 == 0;
+		draw_shadow_text(large, bright ? al_map_rgb(255, 60, 60) : al_map_rgb(190, 30, 30), cx, y,
+			ALLEGRO_ALIGN_CENTRE, "The Skeleton King approaches!");
+		char text[8];
+		snprintf(text, sizeof(text), "%d", static_cast<int>(std::ceil(left)));
+		draw_shadow_text(large, al_map_rgb(255, 255, 255), cx, y + al_get_font_line_height(large) + 6, ALLEGRO_ALIGN_CENTRE, text);
+		return;
+	}
+	if(DC->boss == nullptr) return;
+	const char *announcement = DC->boss->get_announcement();
+	if(announcement != nullptr) {
+		draw_shadow_text(FC->caviar_dreams[FontSize::MEDIUM], al_map_rgb(255, 215, 120), cx, y, ALLEGRO_ALIGN_CENTRE, announcement);
 	}
 }
 
@@ -114,9 +183,9 @@ HUD::draw_debug_info() const {
 	const Point hero_pos = DC->hero->get_position();
 	const Point mouse_world = DC->camera->screen_to_world(DC->mouse);
 	char text[160];
-	snprintf(text, sizeof(text), "hero (%.0f, %.0f)  mouse (%.0f, %.0f)  enemies %d  projectiles %d",
+	snprintf(text, sizeof(text), "hero (%.0f, %.0f)  mouse (%.0f, %.0f)  enemies %d  projectiles %d  kills %d",
 		hero_pos.x, hero_pos.y, mouse_world.x, mouse_world.y,
-		static_cast<int>(DC->enemies.size()), static_cast<int>(DC->projectiles.size()));
+		static_cast<int>(DC->enemies.size()), static_cast<int>(DC->projectiles.size()), DC->kills);
 	const double right = DC->window_width - HUDSetting::margin;
 	const double line = al_get_font_line_height(small) + 4;
 	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::top, ALLEGRO_ALIGN_RIGHT, text);
@@ -124,7 +193,7 @@ HUD::draw_debug_info() const {
 	snprintf(text, sizeof(text), "difficulty: enemy HP x%.2f  new enemy every %.2f s  max %d alive",
 		Spawner::HP_multiplier(t), Spawner::spawn_interval(t), Spawner::max_alive(t));
 	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::top + line, ALLEGRO_ALIGN_RIGHT, text);
-	snprintf(text, sizeof(text), "pickups %d  1-4: spawn goblin / mushroom / skeleton / flying eye at the mouse  L: level up",
+	snprintf(text, sizeof(text), "pickups %d  1-5: spawn goblin / mushroom / skeleton / flying eye / healer at the mouse  L: level up",
 		static_cast<int>(DC->pickups.size()));
 	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::top + 2 * line, ALLEGRO_ALIGN_RIGHT, text);
 }

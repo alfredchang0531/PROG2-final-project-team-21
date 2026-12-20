@@ -7,10 +7,11 @@
 class Hero;
 
 /**
- * @brief Kinds of enemies, in the order they start to appear.
+ * @brief Kinds of enemies. The first four appear on their own, in this order.
+ * The healer is only summoned by the boss, and the Skeleton King is the boss.
  */
 enum class EnemyType {
-	GOBLIN, MUSHROOM, SKELETON, FLYING_EYE, ENEMYTYPE_MAX
+	GOBLIN, MUSHROOM, SKELETON, FLYING_EYE, HEALER, SKELETON_KING, ENEMYTYPE_MAX
 };
 
 /**
@@ -46,6 +47,10 @@ public:
 	 * @brief Multiply the maximum HP (enemies get tougher over time). Also refills HP.
 	 */
 	void scale_HP(double factor);
+	/**
+	 * @brief Die at once, without dropping anything and without counting as a kill (used when the boss falls).
+	 */
+	void kill();
 	/**
 	 * @brief Whether the enemy is playing its death animation. Dying enemies cannot be hit or attack.
 	 */
@@ -107,6 +112,15 @@ protected:
 	 * @brief Extra vertical offset of the sprite, e.g. a flying enemy bobbing up and down.
 	 */
 	virtual double sprite_bob() const { return 0; }
+	/**
+	 * @brief The animation being shown for the current state.
+	 */
+	Animation &current_animation();
+	const Animation &current_animation() const;
+	/**
+	 * @brief Called once when the enemy dies from damage. Default: drop an EXP gem, and sometimes a heart next to it.
+	 */
+	virtual void drop_loot();
 	// ---- helpers for child classes ----
 	/**
 	 * @brief Move by step pixels in direction angle (and play the moving animation this frame).
@@ -125,6 +139,18 @@ protected:
 	 * @brief Whether the hero is close enough and on the side the enemy is facing.
 	 */
 	bool hero_in_reach(const Hero &hero) const;
+	/**
+	 * @brief Disappear at once: no death animation, no loot, no kill (a healer that reached the boss).
+	 */
+	void vanish();
+	/**
+	 * @brief Whether the current attack has already reached its hit frame.
+	 */
+	bool attack_hit_done() const { return attack_done; }
+	/**
+	 * @brief Whether the cooldown after the last attack is over.
+	 */
+	bool attack_ready() const { return cooldown_timer == 0; }
 	/**
 	 * @brief Frames since the enemy was created.
 	 */
@@ -175,19 +201,22 @@ protected:
 	 */
 	int exp_value = 1;
 	/**
+	 * @brief Color the sprite is multiplied with. 1, 1, 1 keeps the original colors.
+	 */
+	float tint_r = 1, tint_g = 1, tint_b = 1;
+	/**
+	 * @brief Whether to draw the small HP bar over the head once damaged (the boss has a big one in the HUD instead).
+	 */
+	bool show_HP_bar = true;
+	/**
 	 * @brief anim_idle is shown while standing still during CHASE.
 	 */
 	Animation anim_idle, anim_move, anim_attack, anim_hurt, anim_death;
 private:
-	Animation &current_animation();
 	/**
 	 * @brief Slide by the knockback velocity, which slows down every frame.
 	 */
 	void apply_knockback();
-	/**
-	 * @brief Called once when the enemy dies: drop an EXP gem, and sometimes a heart next to it.
-	 */
-	void drop_loot();
 	EnemyType type;
 	State state = State::CHASE;
 	bool face_left = false;
@@ -199,6 +228,10 @@ private:
 	 * @brief Whether the current attack has already reached its hit frame.
 	 */
 	bool attack_done = false;
+	/**
+	 * @brief Set by vanish(): the enemy is removed without a death animation.
+	 */
+	bool gone = false;
 	int cooldown_timer = 0;
 	int flash_timer = 0;
 	int fade_timer = 0;

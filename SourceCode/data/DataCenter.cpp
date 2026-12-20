@@ -35,7 +35,9 @@ DataCenter::DataCenter() {
 	camera = nullptr;
 	world = nullptr;
 	spawner = nullptr;
+	boss = nullptr;
 	play_time = 0;
+	kills = 0;
 	cheat_invincible = false;
 }
 
@@ -55,6 +57,7 @@ DataCenter::clear_level() {
 	spawner = nullptr;
 	for(Enemy *e : enemies) delete e;
 	enemies.clear();
+	boss = nullptr;
 	for(Projectile *p : projectiles) delete p;
 	projectiles.clear();
 	for(Effect *e : effects) delete e;
@@ -62,4 +65,5 @@ DataCenter::clear_level() {
 	for(Pickup *p : pickups) delete p;
 	pickups.clear();
 	play_time = 0;
+	kills = 0;
 }

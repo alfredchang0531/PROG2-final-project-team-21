@@ -9,6 +9,7 @@ class Hero;
 class Camera;
 class WorldMap;
 class Enemy;
+class SkeletonKing;
 class Projectile;
 class Spawner;
 class Effect;
@@ -113,6 +114,11 @@ public:
 	 */
 	std::vector<Pickup*> pickups;
 	/**
+	 * @brief The boss while it is in DataCenter::enemies, otherwise nullptr.
+	 * @details Set by the spawner when the boss appears, cleared by OperationCenter when the boss is removed.
+	 */
+	SkeletonKing *boss;
+	/**
 	 * @brief Creates enemies over time. nullptr outside a level.
 	 */
 	Spawner *spawner;
@@ -120,6 +126,10 @@ public:
 	 * @brief Seconds survived in the current level (does not count while paused).
 	 */
 	double play_time;
+	/**
+	 * @brief Enemies the hero has killed in the current level.
+	 */
+	int kills;
 	/**
 	 * @brief Cheat: the hero ignores all damage. Toggled with F1.
 	 */

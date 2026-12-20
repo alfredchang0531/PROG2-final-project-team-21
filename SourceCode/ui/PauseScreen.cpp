@@ -47,7 +47,8 @@ PauseScreen::draw(const UpgradePool &pool, const Hero &hero, double play_time) c
 	char time_text[16], text[96];
 	HUD::format_time(play_time, time_text, sizeof(time_text));
 	const Experience &xp = hero.experience;
-	snprintf(text, sizeof(text), "Level %d     EXP %d / %d     Time %s", xp.get_level(), xp.get_exp(), xp.get_needed(), time_text);
+	snprintf(text, sizeof(text), "Level %d     EXP %d / %d     Time %s     Kills %d",
+		xp.get_level(), xp.get_exp(), xp.get_needed(), time_text, DC->kills);
 	HUD::draw_shadow_text(FC->caviar_dreams[FontSize::NORMAL], al_map_rgb(220, 220, 220), cx, 115, ALLEGRO_ALIGN_CENTRE, text);
 
 	const double total = left_panel_w + panel_gap + right_panel_w;

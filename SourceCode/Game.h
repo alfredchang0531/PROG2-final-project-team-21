@@ -6,6 +6,7 @@
 #include "ui/HUD.h"
 #include "ui/LevelUpScreen.h"
 #include "ui/PauseScreen.h"
+#include "ui/ResultScreen.h"
 #include "upgrades/UpgradePool.h"
 
 /**
@@ -43,10 +44,11 @@ private:
 	 */
 	enum class STATE {
 		START,     // -> LEVEL
-		LEVEL,     // -> LEVEL_UP, PAUSE, GAME_OVER
+		LEVEL,     // -> LEVEL_UP, PAUSE, GAME_OVER, VICTORY
 		LEVEL_UP,  // -> LEVEL (the game waits until an upgrade is chosen)
 		PAUSE,     // -> LEVEL, END (quit)
-		GAME_OVER, // -> LEVEL (restart)
+		GAME_OVER, // -> LEVEL (restart), END (quit)
+		VICTORY,   // -> LEVEL (restart), END (quit)
 		END
 	};
 	STATE state;
@@ -73,10 +75,15 @@ private:
 	UpgradePool upgrades;
 	LevelUpScreen level_up_screen;
 	PauseScreen pause_screen;
+	ResultScreen result_screen;
 	/**
 	 * @brief Frames since the hero's death animation ended. The game over screen appears after a short delay.
 	 */
 	int game_over_timer;
+	/**
+	 * @brief Frames since the boss died. The victory screen appears once its death animation is over.
+	 */
+	int victory_timer;
 private:
 	ALLEGRO_DISPLAY *display;
 	ALLEGRO_TIMER *timer;
