@@ -67,6 +67,19 @@ namespace HeroSetting {
 	constexpr int attack_frames = 24;
 	constexpr int block_flash_frames = 10;
 	/**
+	 * @brief The golden bubble: radius, and how far its center is below the sprite center (the body's middle).
+	 */
+	constexpr double bubble_radius = 38;
+	constexpr double bubble_drop = 4;
+	/**
+	 * @brief Frames for the bubble to grow in, and to pop when it ends.
+	 */
+	constexpr int bubble_grow_frames = 8, bubble_pop_frames = 10;
+	/**
+	 * @brief The bubble blinks when only the potion keeps it and less than this many frames are left.
+	 */
+	constexpr int bubble_blink_frames = 120;
+	/**
 	 * @brief Kills that charge the ultimate.
 	 */
 	constexpr int ultimate_cost = 30;
@@ -128,6 +141,8 @@ Hero::update() {
 	if(attack_timer > 0) --attack_timer;
 	if(block_flash > 0) --block_flash;
 	for(int &t : buff_timer) if(t > 0) --t;
+	if(shows_bubble()) bubble_level = std::min(1.0f, bubble_level + 1.0f / HeroSetting::bubble_grow_frames);
+	else bubble_level = std::max(0.0f, bubble_level - 1.0f / HeroSetting::bubble_pop_frames);
 
 	// 1. Aim at the mouse cursor. The mouse is in screen coordinates, the hero in world coordinates.
 	const Point pos = get_position();
@@ -242,7 +257,12 @@ Hero::heal(int amount) {
 
 bool
 Hero::is_invincible() const {
-	return invincible_timer > 0 || has_buff(Buff::INVINCIBLE)
+	return invincible_timer > 0 || shows_bubble();
+}
+
+bool
+Hero::shows_bubble() const {
+	return has_buff(Buff::INVINCIBLE)
 		|| (ultimate != nullptr && ultimate->makes_invincible())
 		|| DataCenter::get_instance()->cheat_invincible;
 }
@@ -314,15 +334,14 @@ Hero::draw() {
 	const ALLEGRO_COLOR tint = faded ? al_map_rgba_f(0.35f, 0.35f, 0.35f, 0.35f) : al_map_rgb(255, 255, 255);
 	const Animation &body = animation(anim, facing);
 	body.draw(p.x, p.y, draw_scale, false, tint);
-	// Invincible and Fury make the hero glow: the sprite drawn again on top, added to the colors below
-	// (transparent pixels add nothing). The glow pulses.
-	if(!dead && !faded) {
+	// Fury makes the hero glow red: the sprite drawn again on top, added to the colors below
+	// (transparent pixels add nothing). The glow pulses. (Invincibility shows as the golden bubble instead.)
+	if(!dead && !faded && has_buff(Buff::FURY)) {
 		const float pulse = 0.6f + 0.4f * static_cast<float>(std::sin(al_get_time() * 8));
 		int op, src, dst;
 		al_get_blender(&op, &src, &dst);
 		al_set_blender(ALLEGRO_ADD, ALLEGRO_ONE, ALLEGRO_ONE);
-		if(has_buff(Buff::INVINCIBLE)) body.draw(p.x, p.y, draw_scale, false, al_map_rgba_f(0.4f * pulse, 0.3f * pulse, 0.02f * pulse, 0));
-		if(has_buff(Buff::FURY)) body.draw(p.x, p.y, draw_scale, false, al_map_rgba_f(0.35f * pulse, 0.02f, 0.02f, 0));
+		body.draw(p.x, p.y, draw_scale, false, al_map_rgba_f(0.35f * pulse, 0.02f, 0.02f, 0));
 		al_set_blender(op, src, dst);
 	}
 	if(DC->debug_mode) draw_hitbox();
@@ -356,4 +375,40 @@ Hero::draw_weapon() const {
 	if(dead) return;
 	if(ultimate != nullptr) ultimate->draw(*this);
 	if(ultimate == nullptr || !ultimate->locks_weapon()) get_weapon().draw(*this);
+	draw_bubble();
+}
+
+void
+Hero::draw_bubble() const {
+	using namespace HeroSetting;
+	if(bubble_level <= 0) return;
+	const bool on = shows_bubble();
+	// growing in: from 60% of the size; popping: it swells by 30% while it fades
+	const float level = bubble_level;
+	const double t = al_get_time();
+	double r = bubble_radius * (1 + 0.03 * std::sin(t * 5));
+	r *= on ? 0.6 + 0.4 * level : 1.3 - 0.3 * level;
+	float alpha = level;
+	// blinks at the end of the potion, unless the Whirlwind or F1 keeps it up
+	const int left = buff_frames_left(Buff::INVINCIBLE);
+	const bool potion_only = on && left > 0 && !DataCenter::get_instance()->cheat_invincible
+		&& !(ultimate != nullptr && ultimate->makes_invincible());
+	if(potion_only && left < bubble_blink_frames && (left / 8) % 2 == 0) alpha *= 0.35f;
+
+	const Point p = get_position();
+	const double cx = p.x, cy = p.y + bubble_drop;
+	// gold film, a glowing rim and a thin bright edge
+	al_draw_filled_circle(cx, cy, r, al_premul_rgba_f(1.0f, 0.82f, 0.25f, 0.14f * alpha));
+	al_draw_filled_circle(cx, cy + r * 0.25, r * 0.65, al_premul_rgba_f(1.0f, 0.75f, 0.15f, 0.08f * alpha));
+	al_draw_circle(cx, cy, r + 1, al_premul_rgba_f(1.0f, 0.78f, 0.2f, 0.25f * alpha), 6);
+	al_draw_circle(cx, cy, r, al_premul_rgba_f(1.0f, 0.88f, 0.4f, 0.85f * alpha), 2);
+	// shine at the top left
+	al_draw_arc(cx, cy, r * 0.72, GameMath::PI * 1.08, 0.75, al_premul_rgba_f(1, 1, 1, 0.6f * alpha), 3.5f);
+	al_draw_filled_circle(cx - r * 0.3, cy - r * 0.58, 2.5, al_premul_rgba_f(1, 1, 1, 0.7f * alpha));
+	// three sparkles running around the rim
+	for(int i = 0; i < 3; ++i) {
+		const double a = t * (1.6 + 0.5 * i) + i * 2 * GameMath::PI / 3;
+		const Point s = GameMath::offset(Point{cx, cy}, a, r);
+		al_draw_filled_circle(s.x, s.y, 2.5, al_premul_rgba_f(1, 0.97f, 0.75f, alpha));
+	}
 }

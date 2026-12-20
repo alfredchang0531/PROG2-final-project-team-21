@@ -87,7 +87,8 @@ public:
 	 */
 	void draw_ground() override;
 	/**
-	 * @brief Draw the equipped weapon and its effects (slash, shield, aim line), and a running ultimate.
+	 * @brief Draw the equipped weapon and its effects (slash, shield, aim line), a running ultimate,
+	 * and the golden bubble while the hero cannot be hurt (see shows_bubble()).
 	 * @details Separate from draw() so OperationCenter can draw it after all characters, on top of them.
 	 */
 	void draw_weapon() const;
@@ -157,9 +158,14 @@ public:
 	bool is_dead() const { return dead; }
 	bool death_animation_finished() const;
 	/**
-	 * @brief Whether hits are currently ignored: right after a hit, the Invincible potion, the Whirlwind, or the F1 cheat.
+	 * @brief Whether hits are currently ignored: right after a hit, or whenever shows_bubble() is true.
 	 */
 	bool is_invincible() const;
+	/**
+	 * @brief Whether the hero is inside the golden bubble: the Invincible potion, the Whirlwind or the F1 cheat.
+	 * The short safe time after a hit has no bubble (the hero blinks instead).
+	 */
+	bool shows_bubble() const;
 	/**
 	 * @brief Frames left of the flash shown after a successful block.
 	 */
@@ -210,6 +216,11 @@ private:
 	int buff_timer[BuffInfo::count] = {};
 	int ultimate_charge = 0;
 	std::unique_ptr<Ultimate> ultimate;
+	/**
+	 * @brief How far the bubble has grown in, from 0 (none) to 1 (full); it shrinks back to 0 when the bubble pops.
+	 */
+	float bubble_level = 0;
+	void draw_bubble() const;
 	/**
 	 * @brief animations[animation][facing direction]
 	 */
