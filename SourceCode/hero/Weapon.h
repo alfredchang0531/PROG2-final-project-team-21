@@ -5,12 +5,14 @@
 #include <cmath>
 
 class Hero;
+class Ultimate;
 
 /**
  * @brief Interface of the hero's weapons.
  * @details The hero holds weapons through this interface and never needs to know which one is equipped:
  * every frame it passes the mouse buttons to update(), and the weapon decides what they do
  * (Bow: shoot / aim, Sword: slash / block).
+ * Each weapon also makes its own ultimate skill (Bow: Arrow Rain, Sword: Whirlwind).
  */
 class Weapon
 {
@@ -30,6 +32,10 @@ public:
 	 * @brief Drawn on top of the hero (in world coordinates).
 	 */
 	virtual void draw(const Hero &hero) const = 0;
+	/**
+	 * @brief Create this weapon's ultimate skill, starting now. The caller owns it.
+	 */
+	virtual Ultimate *create_ultimate(const Hero &hero) const = 0;
 	/**
 	 * @brief Called when the player switches away from this weapon.
 	 */
@@ -53,7 +59,7 @@ public:
 	int get_cooldown() const { return cooldown; }
 protected:
 	/**
-	 * @brief Cooldown in frames for a base cooldown and the hero's attack speed multiplier.
+	 * @brief Cooldown in frames for a base cooldown and the hero's attack speed multiplier (Hero::attack_speed).
 	 */
 	static int cooldown_frames(int base_frames, double attack_speed) {
 		return std::max(1, static_cast<int>(std::lround(base_frames / attack_speed)));

@@ -21,9 +21,24 @@ public:
 	}
 	~SoundCenter();
 	bool init();
+	/**
+	 * @brief Destroy every sample and sound instance now (the game calls it before it uninstalls audio).
+	 */
+	void shutdown();
 	void update();
 	bool erase_sample(const std::string &path);
-	ALLEGRO_SAMPLE_INSTANCE *play(const std::string &path, ALLEGRO_PLAYMODE mode);
+	/**
+	 * @param gain volume (1 = as recorded).
+	 * @param speed playback speed; below 1 also lowers the pitch (a slowed-down growl is the boss's roar).
+	 */
+	ALLEGRO_SAMPLE_INSTANCE *play(const std::string &path, ALLEGRO_PLAYMODE mode, float gain = 1, float speed = 1);
+	/**
+	 * @brief Play a sound effect once, unless the same file started less than min_gap seconds ago.
+	 * @details Sounds that can fire many times per frame (hits, gem pickups) pass a small gap,
+	 * so a crowd of enemies gives one clear sound instead of a deafening pile.
+	 * @return Whether the sound was played.
+	 */
+	bool play_effect(const std::string &path, float gain = 1, float speed = 1, double min_gap = 0);
 	bool is_playing(const ALLEGRO_SAMPLE_INSTANCE *const inst);
 	void toggle_playing(ALLEGRO_SAMPLE_INSTANCE *inst);
 private:
@@ -34,6 +49,10 @@ private:
 	 * Once the sample (ALLEGRO_SAMPLE*) is created, the sample will not be destroyed until the game process ends.
 	 */
 	std::map<std::string, std::pair<ALLEGRO_SAMPLE*, std::vector<ALLEGRO_SAMPLE_INSTANCE*>>> samples;
+	/**
+	 * @brief Time (al_get_time) each sound effect was last started, for play_effect's min_gap.
+	 */
+	std::map<std::string, double> last_played;
 	/**
 	 * @brief Sound update period.
 	 */

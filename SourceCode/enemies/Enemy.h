@@ -20,7 +20,7 @@ enum class EnemyType {
  * CHASE (move toward the hero) -> ATTACK (play the attack animation; the attack happens on one frame) -> CHASE ...
  * CHASE may also start a SKILL, an action of its own kind (the skeleton raises its shield).
  * A strong hit (the sword) interrupts everything with HURT; reaching 0 HP switches to DYING,
- * which drops an EXP gem (sometimes also a heart), plays the death animation, fades out, and then the enemy is removed.
+ * which drops an EXP gem (sometimes also a heart or a potion), charges the hero's ultimate, plays the death animation, fades out, and then the enemy is removed.
  * Child classes set the numbers and animations in their constructor and override the hooks
  * (chase, should_attack, on_attack_start, on_attack_frame, want_skill, ...) to behave differently.
  * The sprites face right; facing left flips them.

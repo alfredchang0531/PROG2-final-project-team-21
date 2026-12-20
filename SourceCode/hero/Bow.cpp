@@ -1,14 +1,16 @@
 #include "Bow.h"
 #include "Hero.h"
+#include "ArrowRain.h"
+#include "../core/Camera.h"
 #include "../core/GameMath.h"
 #include "../data/DataCenter.h"
 #include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include "../projectiles/Arrow.h"
 #include <allegro5/allegro_primitives.h>
 
 // fixed settings
 namespace BowSetting {
-	constexpr char shoot_sound_path[] = "./assets/sound/Arrow.wav";
 	/**
 	 * @brief Frames between shots at attack speed 1.
 	 */
@@ -53,7 +55,7 @@ Bow::update(Hero &hero, bool primary, bool secondary) {
 	const HeroStats &s = hero.stats;
 	const double speed = arrow_speed * (aiming ? aim_speed_bonus : 1);
 	const double range = arrow_range * (aiming ? aim_range_bonus : 1);
-	const int damage = s.attack_damage * ((aiming && s.aim_double_damage) ? 2 : 1);
+	const int damage = hero.attack_damage() * ((aiming && s.aim_double_damage) ? 2 : 1);
 	const double aim = hero.get_aim_angle();
 	const double spread = GameMath::deg_to_rad(spread_deg);
 	const double dispersion = GameMath::deg_to_rad(dispersion_deg);
@@ -74,9 +76,9 @@ Bow::update(Hero &hero, bool primary, bool secondary) {
 	volley(s.front_arrows, aim);
 	volley(s.back_arrows, aim + GameMath::PI);
 
-	cooldown = cooldown_frames(base_cooldown, s.attack_speed);
+	cooldown = cooldown_frames(base_cooldown, hero.attack_speed());
 	release_timer = release_frames;
-	SoundCenter::get_instance()->play(shoot_sound_path, ALLEGRO_PLAYMODE_ONCE);
+	SoundCenter::get_instance()->play_effect(Sounds::ARROW);
 }
 
 void
@@ -111,6 +113,13 @@ Bow::draw(const Hero &hero) const {
 			al_draw_line(a.x, a.y, b.x, b.y, c, 2);
 		}
 	}
+}
+
+Ultimate *
+Bow::create_ultimate(const Hero &hero) const {
+	(void)hero;
+	DataCenter *DC = DataCenter::get_instance();
+	return new ArrowRain(DC->camera->screen_to_world(DC->mouse));
 }
 
 void

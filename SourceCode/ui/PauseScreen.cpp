@@ -9,6 +9,7 @@
 #include <allegro5/allegro_primitives.h>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 // fixed settings
 namespace PauseSetting {
@@ -57,7 +58,7 @@ PauseScreen::draw(const UpgradePool &pool, const Hero &hero, double play_time) c
 	draw_hero_numbers(hero, left + left_panel_w + panel_gap, panel_top, left + total, panel_bottom);
 
 	HUD::draw_shadow_text(FC->caviar_dreams[FontSize::MEDIUM], al_map_rgb(255, 215, 80), cx, panel_bottom + 40, ALLEGRO_ALIGN_CENTRE,
-		"ESC  resume          R  restart          Q  quit");
+		"ESC  resume          R  restart          Q  main menu");
 }
 
 void
@@ -92,24 +93,51 @@ PauseScreen::draw_hero_numbers(const Hero &hero, double x1, double y1, double x2
 	ALLEGRO_FONT *normal = FontCenter::get_instance()->caviar_dreams[FontSize::NORMAL];
 	draw_panel(x1, y1, x2, y2, "Hero");
 	const HeroStats &s = hero.stats;
-	char value[9][32];
-	const char *label[9] = {
+	constexpr int rows = 11;
+	char value[rows][48];
+	const char *label[rows] = {
 		"Hearts", "Arrow damage", "Slash damage", "Attack speed", "Move speed",
-		"Sword reach", "Arrows", "Arrow pierce", "Weapon"
+		"Sword reach", "Arrows", "Arrow pierce", "Weapon", "Ultimate", "Potions"
 	};
 	snprintf(value[0], sizeof(value[0]), "%d / %d", hero.get_HP(), s.max_HP);
-	snprintf(value[1], sizeof(value[1]), "%d", s.attack_damage);
-	snprintf(value[2], sizeof(value[2]), "%d", s.attack_damage * sword_damage_factor);
-	snprintf(value[3], sizeof(value[3]), "x%.2f", s.attack_speed);
+	// damage and speed as they are right now, with Fury / Haste (those rows take the potion's color)
+	ALLEGRO_COLOR color[rows];
+	for(ALLEGRO_COLOR &c : color) c = al_map_rgb(255, 255, 255);
+	snprintf(value[1], sizeof(value[1]), "%d", hero.attack_damage());
+	snprintf(value[2], sizeof(value[2]), "%d", hero.attack_damage() * sword_damage_factor);
+	snprintf(value[3], sizeof(value[3]), "x%.2f", hero.attack_speed());
+	if(hero.has_buff(Buff::FURY)) color[1] = color[2] = BuffInfo::color(Buff::FURY);
+	if(hero.has_buff(Buff::HASTE)) color[3] = BuffInfo::color(Buff::HASTE);
 	snprintf(value[4], sizeof(value[4]), "%.0f", s.move_speed);
 	snprintf(value[5], sizeof(value[5]), "%.0f", s.melee_range);
 	snprintf(value[6], sizeof(value[6]), "%d front, %d back", s.front_arrows, s.back_arrows);
 	snprintf(value[7], sizeof(value[7]), "%d", s.arrow_pierce);
 	snprintf(value[8], sizeof(value[8]), "%s", hero.get_weapon().get_name());
+	if(hero.get_ultimate() != nullptr) snprintf(value[9], sizeof(value[9]), "%s", hero.get_ultimate()->get_name());
+	else if(hero.ultimate_ready()) snprintf(value[9], sizeof(value[9]), "ready (SPACE)");
+	else snprintf(value[9], sizeof(value[9]), "%d / %d kills", hero.get_ultimate_charge(), Hero::ultimate_cost());
+	// active potions with their seconds left, e.g. "Haste 6s  Fury 3s"
+	value[10][0] = '\0';
+	for(int i = 0; i < BuffInfo::count; ++i) {
+		const Buff b = static_cast<Buff>(i);
+		const int left = hero.buff_frames_left(b);
+		if(left == 0) continue;
+		char part[24];
+		snprintf(part, sizeof(part), "%s%s %ds", value[10][0] ? "  " : "", BuffInfo::name(b),
+			static_cast<int>(std::ceil(left / DataCenter::get_instance()->FPS)));
+		strncat(value[10], part, sizeof(value[10]) - strlen(value[10]) - 1);
+	}
+	if(value[10][0] == '\0') snprintf(value[10], sizeof(value[10]), "none");
+	ALLEGRO_FONT *small = FontCenter::get_instance()->caviar_dreams[FontSize::SMALL];
 	double y = y1 + 64;
-	for(int i = 0; i < 9; ++i) {
+	for(int i = 0; i < rows; ++i) {
 		al_draw_text(normal, al_map_rgb(190, 190, 190), x1 + padding, y, ALLEGRO_ALIGN_LEFT, label[i]);
-		al_draw_text(normal, al_map_rgb(255, 255, 255), x2 - padding, y, ALLEGRO_ALIGN_RIGHT, value[i]);
+		// a value too long for the row (three potions at once) uses the small font
+		const double room = (x2 - padding) - (x1 + padding + al_get_text_width(normal, label[i]) + 16);
+		const bool fits = al_get_text_width(normal, value[i]) <= room;
+		ALLEGRO_FONT *font = fits ? normal : small;
+		const double dy = fits ? 0 : (al_get_font_line_height(normal) - al_get_font_line_height(small)) / 2.;
+		al_draw_text(font, color[i], x2 - padding, y + dy, ALLEGRO_ALIGN_RIGHT, value[i]);
 		y += row_height;
 	}
 }

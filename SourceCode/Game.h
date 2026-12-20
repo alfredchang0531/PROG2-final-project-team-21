@@ -4,6 +4,8 @@
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
 #include "ui/HUD.h"
+#include "ui/MainMenu.h"
+#include "ui/HowToScreen.h"
 #include "ui/LevelUpScreen.h"
 #include "ui/PauseScreen.h"
 #include "ui/ResultScreen.h"
@@ -37,37 +39,43 @@ private:
 	 * @details Once every upgrade is maxed, a level-up heals one heart instead.
 	 */
 	void check_level_up();
+	/**
+	 * @brief Leave the running level for the main menu (the level is deleted).
+	 */
+	void go_to_menu();
+	/**
+	 * @brief Play or pause the background music (it is paused together with the game).
+	 */
+	void set_music_playing(bool playing);
 private:
 	/**
 	 * @brief States of the game process in game_update.
 	 * @see Game::game_update()
 	 */
 	enum class STATE {
-		START,     // -> LEVEL
+		MENU,      // -> LEVEL (start), HOW_TO, END (quit)
+		HOW_TO,    // -> MENU
 		LEVEL,     // -> LEVEL_UP, PAUSE, GAME_OVER, VICTORY
 		LEVEL_UP,  // -> LEVEL (the game waits until an upgrade is chosen)
-		PAUSE,     // -> LEVEL, END (quit)
-		GAME_OVER, // -> LEVEL (restart), END (quit)
-		VICTORY,   // -> LEVEL (restart), END (quit)
+		PAUSE,     // -> LEVEL (resume or restart), MENU
+		GAME_OVER, // -> LEVEL (restart), MENU
+		VICTORY,   // -> LEVEL (restart), MENU
 		END
 	};
 	STATE state;
 	ALLEGRO_EVENT event;
 	ALLEGRO_BITMAP *game_icon;
-	ALLEGRO_BITMAP *background;
 	/**
-	 * @brief Whether the start sound has been played on the START screen.
-	 */
-	bool start_sound_played;
-	/**
-	 * @brief Time (al_get_time) when the start sound ends and the game moves on to LEVEL.
+	 * @brief Time (al_get_time) when the growl played at start-up ends; the music starts after it.
 	 * @details We keep the end time instead of the sample instance, because SoundCenter destroys finished instances.
 	 */
-	double start_screen_end_time;
+	double intro_end_time;
 	/**
-	 * @brief Looping background music. nullptr until the level starts.
+	 * @brief Looping background music. nullptr until the start-up growl is over.
 	 */
 	ALLEGRO_SAMPLE_INSTANCE *bgm;
+	MainMenu menu;
+	HowToScreen how_to;
 	HUD hud;
 	/**
 	 * @brief Every upgrade and how many times it was taken in this run.

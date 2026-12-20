@@ -4,6 +4,8 @@
 #include "../core/GameMath.h"
 #include "../core/WorldMap.h"
 #include "../data/DataCenter.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include "../projectiles/DarkOrb.h"
 #include "../projectiles/Meteor.h"
 #include <allegro5/allegro_primitives.h>
@@ -120,6 +122,8 @@ template<int N> static SkeletonKingSetting::Spot
 head_at(const SkeletonKingSetting::Spot (&table)[N], int frame) {
 	return table[std::max(0, std::min(frame, N - 1))];
 }
+
+static void draw_crown(double cx, double base, double size);
 
 SkeletonKing::SkeletonKing(const Point &pos) :
 	Enemy(EnemyType::SKELETON_KING, pos, SkeletonKingSetting::radius),
@@ -251,6 +255,8 @@ SkeletonKing::on_skill_start() {
 	if(skill == Skill::SUMMON) {
 		summoned = true;
 		announce("The Skeleton King calls his army!");
+		// the template's growl, slowed down into a deep roar
+		SoundCenter::get_instance()->play_effect(Sounds::GROWL, 1, 0.6f);
 	}
 }
 
@@ -271,6 +277,7 @@ SkeletonKing::update_skill(Hero &hero) {
 			const int since = skill_timer - barrage_first;
 			if(since >= 0 && since % barrage_gap == 0 && since / barrage_gap < waves) {
 				const int wave = since / barrage_gap;
+				SoundCenter::get_instance()->play_effect(Sounds::CAST, 0.5f);
 				if(wave % 2 == 0) {
 					fire_fan(GameMath::angle_to(orb_origin(), hero.get_position()), summoned ? enraged_fan_count : fan_count);
 				} else {
@@ -354,6 +361,7 @@ SkeletonKing::drop_meteors(const Hero &hero) {
 		if(apart) spots.push_back(spot);
 	}
 	for(const Point &s : spots) DC->projectiles.push_back(new Meteor(s, damage));
+	SoundCenter::get_instance()->play_effect(Sounds::CAST, 0.6f, 0.75f);
 }
 
 void
@@ -424,22 +432,42 @@ SkeletonKing::draw_effects() const {
 		al_draw_filled_circle(o.x, o.y, r + 8, al_premul_rgba(160, 70, 255, 90));
 		al_draw_filled_circle(o.x, o.y, r, al_premul_rgba(220, 170, 255, 200));
 	}
-	// golden crown with three points and jewels, on top of the skull
 	const Point crown = crown_position();
-	const double cx = crown.x;
-	const double base = crown.y;
-	const double w = 12, h = 7, spike = 12;
+	draw_crown(crown.x, crown.y, 1);
+}
+
+/**
+ * @brief Golden crown with three points and jewels. (cx, base) is the middle of its bottom edge;
+ * size 1 fits the boss in the game.
+ */
+static void
+draw_crown(double cx, double base, double size) {
+	const double w = 12 * size, h = 7 * size, spike = 12 * size;
+	const double line = 1.5 * size;
 	const ALLEGRO_COLOR gold = al_map_rgb(245, 200, 60);
 	const ALLEGRO_COLOR dark = al_map_rgb(130, 85, 15);
 	for(int i = -1; i <= 1; ++i) {
 		const double x = cx + i * w * 0.7;
 		const double top = base - h - spike * (i == 0 ? 1.2 : 0.9);
-		al_draw_filled_triangle(x - w * 0.35, base - h + 1, x + w * 0.35, base - h + 1, x, top, gold);
-		al_draw_triangle(x - w * 0.35, base - h + 1, x + w * 0.35, base - h + 1, x, top, dark, 1.5);
+		al_draw_filled_triangle(x - w * 0.35, base - h + size, x + w * 0.35, base - h + size, x, top, gold);
+		al_draw_triangle(x - w * 0.35, base - h + size, x + w * 0.35, base - h + size, x, top, dark, line);
 	}
 	al_draw_filled_rectangle(cx - w, base - h, cx + w, base, gold);
-	al_draw_rectangle(cx - w, base - h, cx + w, base, dark, 1.5);
-	al_draw_filled_circle(cx, base - h / 2, 2.5, al_map_rgb(220, 30, 40));
-	al_draw_filled_circle(cx - w * 0.6, base - h / 2, 2, al_map_rgb(60, 120, 255));
-	al_draw_filled_circle(cx + w * 0.6, base - h / 2, 2, al_map_rgb(60, 120, 255));
+	al_draw_rectangle(cx - w, base - h, cx + w, base, dark, line);
+	al_draw_filled_circle(cx, base - h / 2, 2.5 * size, al_map_rgb(220, 30, 40));
+	al_draw_filled_circle(cx - w * 0.6, base - h / 2, 2 * size, al_map_rgb(60, 120, 255));
+	al_draw_filled_circle(cx + w * 0.6, base - h / 2, 2 * size, al_map_rgb(60, 120, 255));
+}
+
+void
+SkeletonKing::draw_portrait(const Animation &idle, const Point &pos, double scale, bool face_left) {
+	// The settings are spelled out: inside SkeletonKing, the bare names would mean the (non-static) members.
+	namespace S = SkeletonKingSetting;
+	const double side = face_left ? -1 : 1;
+	const double r = S::radius * scale / S::draw_scale;
+	al_draw_filled_ellipse(pos.x, pos.y + S::foot_offset * scale, r * 0.8, r * 0.3, al_map_rgba(0, 0, 0, 80));
+	idle.draw(pos.x - S::sprite_offset_x * scale * side, pos.y - S::sprite_offset_y * scale, scale, face_left,
+		al_map_rgba_f(S::tint[0], S::tint[1], S::tint[2], 1));
+	const S::Spot head = head_at(S::idle_head, idle.get_frame());
+	draw_crown(pos.x + head.dx * scale * side, pos.y + (head.dy + S::crown_sink) * scale, scale / S::draw_scale);
 }

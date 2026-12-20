@@ -12,6 +12,9 @@
 #include "../data/DataCenter.h"
 #include "../pickups/ExpGem.h"
 #include "../pickups/HeartPickup.h"
+#include "../pickups/Potion.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include "../shapes/Rectangle.h"
 #include "../Utils.h"
 #include <allegro5/allegro_primitives.h>
@@ -42,6 +45,15 @@ namespace EnemySetting {
 	 * @brief A dropped heart lands this far from the gem, in a random direction.
 	 */
 	constexpr double heart_drop_distance = 22;
+	/**
+	 * @brief Chance that a kill also drops a potion with a random buff, and how far from the gem it lands.
+	 */
+	constexpr double potion_drop_chance = 0.02;
+	constexpr double potion_drop_distance = 26;
+	/**
+	 * @brief Hit sounds closer together than this (seconds) are skipped, so a crowd hit at once gives one sound.
+	 */
+	constexpr double hit_sound_gap = 0.05;
 }
 
 Enemy*
@@ -213,12 +225,16 @@ Enemy::take_damage(int damage, double angle, double knockback) {
 	HP -= damage;
 	flash_timer = EnemySetting::flash_frames;
 	push(angle, knockback);
+	SoundCenter::get_instance()->play_effect(Sounds::HIT, 0.45f,
+		static_cast<float>(GameMath::random_real(0.9, 1.1)), EnemySetting::hit_sound_gap);
 	if(HP <= 0) {
 		HP = 0;
 		state = State::DYING;
 		anim_death.reset();
 		fade_timer = EnemySetting::fade_frames;
-		++DataCenter::get_instance()->kills;
+		DataCenter *DC = DataCenter::get_instance();
+		++DC->kills;
+		if(DC->hero != nullptr) DC->hero->add_ultimate_charge(1);
 		drop_loot();
 	} else if(knockback >= EnemySetting::stagger_knockback) {
 		state = State::HURT;
@@ -236,6 +252,10 @@ Enemy::drop_loot() {
 	if(GameMath::random_real(0, 1) < heart_drop_chance) {
 		const Point spot = GameMath::offset(p, GameMath::random_real(0, 2 * GameMath::PI), heart_drop_distance);
 		DC->pickups.push_back(new HeartPickup(DC->world->clamp(spot, 20)));
+	}
+	if(GameMath::random_real(0, 1) < potion_drop_chance) {
+		const Point spot = GameMath::offset(p, GameMath::random_real(0, 2 * GameMath::PI), potion_drop_distance);
+		DC->pickups.push_back(Potion::random(DC->world->clamp(spot, 20)));
 	}
 }
 

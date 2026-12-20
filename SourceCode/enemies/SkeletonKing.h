@@ -45,6 +45,13 @@ public:
 	 * @brief Number of healers in the heal wave.
 	 */
 	static int healer_count();
+	/**
+	 * @brief Draw the king standing, with its color and crown, outside the game (main menu, how-to page).
+	 * @param idle the skeleton's idle animation, kept and advanced by the caller.
+	 * @param pos where the king stands, as if it were in the world.
+	 * @param scale sprite size (the boss in the game uses 3).
+	 */
+	static void draw_portrait(const Animation &idle, const Point &pos, double scale, bool face_left);
 protected:
 	bool should_attack(const Hero &hero) const override;
 	void on_attack_start(const Hero &hero) override;

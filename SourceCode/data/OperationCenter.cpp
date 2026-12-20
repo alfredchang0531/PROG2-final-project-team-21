@@ -57,7 +57,7 @@ void
 OperationCenter::handle_projectile_hits() {
 	DataCenter *DC = DataCenter::get_instance();
 	Hero &hero = *DC->hero;
-	const int reflect_damage = static_cast<int>(std::lround(hero.stats.attack_damage * OperationSetting::reflect_damage_multiplier));
+	const int reflect_damage = static_cast<int>(std::lround(hero.attack_damage() * OperationSetting::reflect_damage_multiplier));
 	// By index: a reflected laser adds a new projectile to the list during the loop,
 	// which would break a range-for (the new one is checked later in this same loop).
 	for(size_t i = 0; i < DC->projectiles.size(); ++i) {
@@ -163,6 +163,7 @@ OperationCenter::draw() {
 	for(Effect *e : DC->effects) e->draw_ground();
 	for(Projectile *p : DC->projectiles) p->draw_ground();
 	for(Enemy *enemy : DC->enemies) if(!enemy->is_dying()) enemy->draw_ground();
+	DC->hero->draw_ground();
 	// dying enemies lie under everyone else, and their drops on top of them
 	std::vector<Entity*> characters;
 	characters.push_back(DC->hero);

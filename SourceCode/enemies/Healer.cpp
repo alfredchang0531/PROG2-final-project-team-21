@@ -3,6 +3,8 @@
 #include "../hero/Hero.h"
 #include "../core/GameMath.h"
 #include "../data/DataCenter.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include "../effects/HealEffect.h"
 #include <allegro5/allegro_primitives.h>
 #include <algorithm>
@@ -84,6 +86,8 @@ Healer::chase(const Hero &hero) {
 	if(d <= radius + boss->get_radius() + touch_margin) {
 		boss->heal(static_cast<int>(std::lround(boss->get_max_HP() * HealerSetting::heal_fraction)));
 		DC->effects.push_back(new HealEffect(b));
+		// the hero's heal sound, lower: a warning that the boss got stronger
+		SoundCenter::get_instance()->play_effect(Sounds::HEAL, 0.8f, 0.7f);
 		vanish();
 		return;
 	}

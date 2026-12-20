@@ -18,6 +18,10 @@ public:
 	const char *get_name() const override { return "Bow"; }
 	void update(Hero &hero, bool primary, bool secondary) override;
 	void draw(const Hero &hero) const override;
+	/**
+	 * @brief Arrow Rain at the mouse cursor.
+	 */
+	Ultimate *create_ultimate(const Hero &hero) const override;
 	void reset() override;
 	double move_speed_factor() const override;
 	bool is_aiming() const { return aiming; }

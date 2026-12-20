@@ -1,7 +1,10 @@
 #include "Sword.h"
 #include "Hero.h"
+#include "Whirlwind.h"
 #include "../core/GameMath.h"
 #include "../data/DataCenter.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include "../enemies/Enemy.h"
 #include "../projectiles/SwordWave.h"
 #include <allegro5/allegro_primitives.h>
@@ -70,8 +73,10 @@ Sword::update(Hero &hero, bool primary, bool secondary) {
 	swing_angle = hero.get_aim_angle();
 	combo = (combo == 1) ? 2 : 1;
 	hit_ids.clear();
-	cooldown = cooldown_frames(base_cooldown, hero.stats.attack_speed);
+	cooldown = cooldown_frames(base_cooldown, hero.attack_speed());
 	hero.play_attack_animation(combo, swing_angle);
+	// a slightly different pitch each time, so fast slashing does not sound mechanical
+	SoundCenter::get_instance()->play_effect(Sounds::SWORD_SWING, 0.8f, static_cast<float>(GameMath::random_real(0.92, 1.08)));
 }
 
 bool
@@ -89,7 +94,7 @@ void
 Sword::apply_hits(Hero &hero) {
 	DataCenter *DC = DataCenter::get_instance();
 	const Point center = hero.get_position();
-	const int damage = static_cast<int>(std::lround(hero.stats.attack_damage * SwordSetting::damage_multiplier));
+	const int damage = static_cast<int>(std::lround(hero.attack_damage() * SwordSetting::damage_multiplier));
 	for(Enemy *enemy : DC->enemies) {
 		if(enemy->is_dying()) continue;
 		if(std::find(hit_ids.begin(), hit_ids.end(), enemy->get_id()) != hit_ids.end()) continue;
@@ -103,7 +108,7 @@ void
 Sword::launch_wave(Hero &hero) {
 	using namespace SwordSetting;
 	const Point start = GameMath::offset(hero.get_position(), swing_angle, wave_start_distance);
-	const int damage = static_cast<int>(std::lround(hero.stats.attack_damage * wave_damage_multiplier));
+	const int damage = static_cast<int>(std::lround(hero.attack_damage() * wave_damage_multiplier));
 	DataCenter::get_instance()->projectiles.push_back(new SwordWave(start, swing_angle, damage));
 }
 
@@ -138,6 +143,11 @@ Sword::draw(const Hero &hero) const {
 			: al_premul_rgba(140, 200, 255, 220);
 		al_draw_arc(c.x, c.y, hero.get_radius() + 16, aim - half, 2 * half, color, 6);
 	}
+}
+
+Ultimate *
+Sword::create_ultimate(const Hero &hero) const {
+	return new Whirlwind(hero.get_aim_angle());
 }
 
 void

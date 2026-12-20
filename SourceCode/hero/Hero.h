@@ -4,6 +4,8 @@
 #include "../core/Entity.h"
 #include "../core/Animation.h"
 #include "Weapon.h"
+#include "Ultimate.h"
+#include "Buff.h"
 #include "Experience.h"
 #include <memory>
 
@@ -69,6 +71,7 @@ struct HeroStats {
  * @details Moves with WASD (diagonal movement is not faster) and aims at the mouse cursor.
  * Holds a bow and a sword (F switches) and lets the equipped weapon handle the mouse buttons.
  * After taking a hit the hero blinks and is invincible for a moment.
+ * Potions give timed buffs (Haste, Invincible, Fury). Kills charge the ultimate; SPACE starts the equipped weapon's one.
  */
 class Hero : public Entity
 {
@@ -80,7 +83,11 @@ public:
 	void update() override;
 	void draw() override;
 	/**
-	 * @brief Draw the equipped weapon and its effects (slash, shield, aim line).
+	 * @brief Glow rings of the active buffs at the hero's feet, and the ground part of a running ultimate.
+	 */
+	void draw_ground() override;
+	/**
+	 * @brief Draw the equipped weapon and its effects (slash, shield, aim line), and a running ultimate.
 	 * @details Separate from draw() so OperationCenter can draw it after all characters, on top of them.
 	 */
 	void draw_weapon() const;
@@ -102,7 +109,46 @@ public:
 	 * @param angle slash direction; the hero faces it until the slash ends.
 	 */
 	void play_attack_animation(int which, double angle);
+	/**
+	 * @brief Turn the slash animation that is playing toward another direction (the Whirlwind spins it).
+	 */
+	void face_attack(double angle) { attack_angle = angle; }
 	void switch_weapon();
+	// ---- potions ----
+	/**
+	 * @brief Start a buff for its full duration (again from the start if it is already running).
+	 */
+	void add_buff(Buff buff);
+	bool has_buff(Buff buff) const { return buff_frames_left(buff) > 0; }
+	int buff_frames_left(Buff buff) const { return buff_timer[static_cast<int>(buff)]; }
+	/**
+	 * @brief Attack after buffs: stats.attack_damage, doubled by Fury. Every attack uses this.
+	 */
+	int attack_damage() const;
+	/**
+	 * @brief Attack speed after buffs: stats.attack_speed, doubled by Haste.
+	 */
+	double attack_speed() const;
+	// ---- ultimate ----
+	/**
+	 * @brief Kills needed to charge the ultimate.
+	 */
+	static int ultimate_cost();
+	int get_ultimate_charge() const { return ultimate_charge; }
+	bool ultimate_ready() const;
+	/**
+	 * @brief Add charge (one per kill). Kills made while an ultimate runs do not count.
+	 */
+	void add_ultimate_charge(int amount);
+	/**
+	 * @brief Start the equipped weapon's ultimate if it is charged and none is running. Uses up the charge.
+	 * @return Whether it started.
+	 */
+	bool use_ultimate();
+	/**
+	 * @brief The running ultimate, or nullptr.
+	 */
+	const Ultimate *get_ultimate() const { return ultimate.get(); }
 	/**
 	 * @brief Direction from the hero to the mouse cursor, in radians.
 	 */
@@ -111,7 +157,7 @@ public:
 	bool is_dead() const { return dead; }
 	bool death_animation_finished() const;
 	/**
-	 * @brief Whether hits are currently ignored (right after a hit, or with the F1 cheat).
+	 * @brief Whether hits are currently ignored: right after a hit, the Invincible potion, the Whirlwind, or the F1 cheat.
 	 */
 	bool is_invincible() const;
 	/**
@@ -158,6 +204,12 @@ private:
 	 */
 	std::unique_ptr<Weapon> weapons[2];
 	int weapon_index = 0;
+	/**
+	 * @brief Frames left of each Buff, indexed by Buff.
+	 */
+	int buff_timer[BuffInfo::count] = {};
+	int ultimate_charge = 0;
+	std::unique_ptr<Ultimate> ultimate;
 	/**
 	 * @brief animations[animation][facing direction]
 	 */

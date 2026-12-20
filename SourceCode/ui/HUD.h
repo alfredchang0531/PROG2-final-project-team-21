@@ -5,7 +5,8 @@
 
 /**
  * @brief The information drawn over the game while playing (in screen coordinates):
- * the EXP bar with the level, hearts, equipped weapon, survival time, the cheat indicator and the control hints.
+ * the EXP bar with the level, hearts, equipped weapon, the ultimate's charge, active potions, survival time,
+ * the cheat indicator and the control hints.
  * During the boss fight it adds the boss's HP bar, the warning before it appears and its announcements.
  */
 class HUD
@@ -27,6 +28,14 @@ public:
 private:
 	void draw_exp_bar() const;
 	void draw_hearts() const;
+	/**
+	 * @brief The ultimate's charge bar (or the running skill's time left) at the left. Returns the y just below it.
+	 */
+	double draw_ultimate(double y) const;
+	/**
+	 * @brief One potion bottle and the seconds left for each active buff, in a row.
+	 */
+	void draw_buffs(double y) const;
 	/**
 	 * @brief The boss's name and HP bar, under the clock. Returns the y just below it.
 	 */

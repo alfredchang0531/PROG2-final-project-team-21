@@ -20,6 +20,10 @@ public:
 	const char *get_name() const override { return "Sword"; }
 	void update(Hero &hero, bool primary, bool secondary) override;
 	void draw(const Hero &hero) const override;
+	/**
+	 * @brief Whirlwind, starting toward the mouse.
+	 */
+	Ultimate *create_ultimate(const Hero &hero) const override;
 	void reset() override;
 	double move_speed_factor() const override;
 	bool blocks(const Hero &hero, double attacker_angle) const override;

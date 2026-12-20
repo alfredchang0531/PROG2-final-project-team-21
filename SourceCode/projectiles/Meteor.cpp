@@ -1,6 +1,8 @@
 #include "Meteor.h"
 #include "../core/GameMath.h"
 #include "../data/DataCenter.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include <allegro5/allegro_primitives.h>
 #include <algorithm>
 #include <cmath>
@@ -54,6 +56,9 @@ void
 Meteor::update() {
 	if(!is_alive()) return;
 	if(++timer >= MeteorSetting::warning_length + MeteorSetting::blast_frames) destroy();
+	// several meteors land together: one boom is enough
+	if(timer == MeteorSetting::warning_length)
+		SoundCenter::get_instance()->play_effect(Sounds::EXPLOSION, 0.8f, static_cast<float>(GameMath::random_real(0.9, 1.1)), 0.05);
 }
 
 bool

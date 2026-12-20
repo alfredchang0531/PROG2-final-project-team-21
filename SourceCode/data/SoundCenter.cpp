@@ -12,12 +12,19 @@ namespace SoundSetting {
 SoundCenter::SoundCenter () : update_period{SoundSetting::UPDATE_PERIOD} {}
 
 SoundCenter::~SoundCenter() {
+	shutdown();
+}
+
+void
+SoundCenter::shutdown() {
 	for(auto &[path, sample_pair] : samples) {
 		auto &[sample, insts] = sample_pair;
-		al_destroy_sample(sample);
 		for(ALLEGRO_SAMPLE_INSTANCE *inst : insts)
 			al_destroy_sample_instance(inst);
+		al_destroy_sample(sample);
 	}
+	samples.clear();
+	last_played.clear();
 }
 
 /**
@@ -89,7 +96,7 @@ SoundCenter::erase_sample(const std::string &path) {
  * @details For the list of supported play modes, refer to [manual](https://liballeg.org/a5docs/trunk/audio.html#allegro_playmode).
  */
 ALLEGRO_SAMPLE_INSTANCE*
-SoundCenter::play(const string &path, ALLEGRO_PLAYMODE mode) {
+SoundCenter::play(const string &path, ALLEGRO_PLAYMODE mode, float gain, float speed) {
 	auto it = samples.find(path);
 	if(it == samples.end()) {
 		ALLEGRO_SAMPLE *sample = al_load_sample(path.c_str());
@@ -101,9 +108,21 @@ SoundCenter::play(const string &path, ALLEGRO_PLAYMODE mode) {
 	insts.emplace_back(instance);
 
 	al_set_sample_instance_playmode(instance, mode);
+	al_set_sample_instance_gain(instance, gain);
+	al_set_sample_instance_speed(instance, speed);
 	al_attach_sample_instance_to_mixer(instance, al_get_default_mixer());
 	al_play_sample_instance(instance);
 	return instance;
+}
+
+bool
+SoundCenter::play_effect(const string &path, float gain, float speed, double min_gap) {
+	const double now = al_get_time();
+	auto it = last_played.find(path);
+	if(it != last_played.end() && now - it->second < min_gap) return false;
+	last_played[path] = now;
+	play(path, ALLEGRO_PLAYMODE_ONCE, gain, speed);
+	return true;
 }
 
 /**

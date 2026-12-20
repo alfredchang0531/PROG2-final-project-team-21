@@ -5,6 +5,8 @@
 #include "../core/GameMath.h"
 #include "../core/WorldMap.h"
 #include "../data/DataCenter.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include "../effects/SummonPortal.h"
 #include "../projectiles/Projectile.h"
 #include "../shapes/Rectangle.h"
@@ -172,6 +174,7 @@ Spawner::start_warning() {
 	warning_timer = SpawnerSetting::warning_frames;
 	boss_point = pick_boss_point();
 	DC->effects.push_back(new SummonPortal(boss_point, warning_timer));
+	SoundCenter::get_instance()->play_effect(Sounds::GROWL, 0.8f, 0.75f);
 }
 
 void
@@ -181,12 +184,14 @@ Spawner::summon_boss() {
 	SkeletonKing *king = new SkeletonKing(boss_point);
 	DC->enemies.push_back(king);
 	DC->boss = king;
+	SoundCenter::get_instance()->play_effect(Sounds::EXPLOSION, 0.7f, 0.6f);
 }
 
 void
 Spawner::end_boss_fight() {
 	DataCenter *DC = DataCenter::get_instance();
 	stage = BossStage::DEFEATED;
+	SoundCenter::get_instance()->play_effect(Sounds::GROWL, 1, 0.45f);
 	for(Enemy *e : DC->enemies) if(e != DC->boss) e->kill();
 	for(Projectile *p : DC->projectiles) if(p->get_faction() == Faction::ENEMY) p->destroy();
 }

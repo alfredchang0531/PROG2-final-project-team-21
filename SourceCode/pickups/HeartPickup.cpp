@@ -2,6 +2,8 @@
 #include "../hero/Hero.h"
 #include "../data/DataCenter.h"
 #include "../data/ImageCenter.h"
+#include "../data/SoundCenter.h"
+#include "../data/Sounds.h"
 #include <allegro5/allegro_primitives.h>
 
 // fixed settings
@@ -23,6 +25,7 @@ HeartPickup::HeartPickup(const Point &pos) : Pickup(pos, HeartSetting::radius) {
 void
 HeartPickup::on_collect(Hero &hero) {
 	hero.heal(1);
+	SoundCenter::get_instance()->play_effect(Sounds::HEAL, 0.8f);
 }
 
 bool

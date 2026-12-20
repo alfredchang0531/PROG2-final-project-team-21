@@ -3,7 +3,7 @@
 
 /**
  * @brief The screen shown at the end of a run: VICTORY after beating the boss, GAME OVER when the hero dies.
- * @details Shows the time, the level reached and the number of kills, and the keys: R restart, Q quit. Game handles the keys.
+ * @details Shows the time, the level reached and the number of kills, and the keys: R restart, Q back to the main menu. Game handles the keys.
  */
 class ResultScreen
 {

@@ -3,6 +3,7 @@
 #include "data/DataCenter.h"
 #include "data/OperationCenter.h"
 #include "data/SoundCenter.h"
+#include "data/Sounds.h"
 #include "data/ImageCenter.h"
 #include "data/FontCenter.h"
 #include "hero/Hero.h"
@@ -17,11 +18,12 @@
 #include <cstring>
 
 // fixed settings
-constexpr char game_title[] = "Team 21 Final Project";
+/**
+ * @brief The game's name (a placeholder: Team 21's proposal calls it 《弓與劍》), shown on the window and the menu.
+ */
+constexpr char game_title[] = "Bow & Sword";
 constexpr char game_icon_img_path[] = "./assets/image/game_icon.png";
-constexpr char game_start_sound_path[] = "./assets/sound/growl.wav";
-constexpr char background_img_path[] = "./assets/image/StartBackground.jpg";
-constexpr char background_sound_path[] = "./assets/sound/BackgroundMusic.ogg";
+constexpr float music_gain = 0.8f;
 /**
  * @brief Frames between the end of the hero's death animation and the game over screen.
  */
@@ -87,8 +89,7 @@ Game::execute() {
  * @details Only one timer is created since a game and all its data should be processed synchronously.
  */
 Game::Game(bool testMode) :
-	game_icon(nullptr), background(nullptr),
-	start_sound_played(false), start_screen_end_time(0), bgm(nullptr), game_over_timer(0), victory_timer(0) {
+	game_icon(nullptr), intro_end_time(0), bgm(nullptr), game_over_timer(0), victory_timer(0) {
 	DataCenter *DC = DataCenter::get_instance();
 	GAME_ASSERT(al_init(), "failed to initialize allegro.");
 
@@ -156,10 +157,14 @@ Game::game_init() {
 	// init font setting
 	FC->init();
 
-	// game start
-	background = IC->get(background_img_path);
-	debug_log("Game state: change to START\n");
-	state = STATE::START;
+	// game start: the growl, then the music; the main menu right away
+	ALLEGRO_SAMPLE_INSTANCE *intro = SC->play(Sounds::GROWL, ALLEGRO_PLAYMODE_ONCE);
+	intro_end_time = al_get_time() + al_get_sample_instance_time(intro);
+	menu.init();
+	how_to.init();
+	menu.open();
+	debug_log("Game state: change to MENU\n");
+	state = STATE::MENU;
 	al_start_timer(timer);
 }
 
@@ -178,6 +183,22 @@ Game::start_level() {
 	debug_log("<Game> level started.\n");
 }
 
+void
+Game::go_to_menu() {
+	DataCenter::get_instance()->clear_level();
+	set_music_playing(true);
+	menu.open();
+	debug_log("<Game> state: change to MENU\n");
+	state = STATE::MENU;
+}
+
+void
+Game::set_music_playing(bool playing) {
+	SoundCenter *SC = SoundCenter::get_instance();
+	if(bgm == nullptr || SC->is_playing(bgm) == playing) return;
+	SC->toggle_playing(bgm);
+}
+
 /**
  * @brief The function processes all data update.
  * @details The behavior of the whole game body is determined by its state.
@@ -190,23 +211,37 @@ Game::game_update() {
 	OperationCenter *OC = OperationCenter::get_instance();
 	SoundCenter *SC = SoundCenter::get_instance();
 
+	// the music starts once the start-up growl is over, and then loops forever
+	if(bgm == nullptr && al_get_time() >= intro_end_time) bgm = SC->play(Sounds::MUSIC, ALLEGRO_PLAYMODE_LOOP, music_gain);
+
 	switch(state) {
-		case STATE::START: {
-			if(!start_sound_played) {
-				ALLEGRO_SAMPLE_INSTANCE *instance = SC->play(game_start_sound_path, ALLEGRO_PLAYMODE_ONCE);
-				start_screen_end_time = al_get_time() + al_get_sample_instance_time(instance);
-				start_sound_played = true;
+		case STATE::MENU: {
+			switch(menu.update()) {
+				case MainMenu::Choice::START: {
+					start_level();
+					debug_log("<Game> state: change to LEVEL\n");
+					state = STATE::LEVEL;
+					break;
+				} case MainMenu::Choice::HOW_TO: {
+					how_to.open();
+					debug_log("<Game> state: change to HOW_TO\n");
+					state = STATE::HOW_TO;
+					break;
+				} case MainMenu::Choice::QUIT: {
+					debug_log("<Game> state: change to END\n");
+					state = STATE::END;
+					break;
+				} case MainMenu::Choice::NONE: break;
 			}
-			if(al_get_time() >= start_screen_end_time) {
-				start_level();
-				debug_log("<Game> state: change to LEVEL\n");
-				state = STATE::LEVEL;
+			break;
+		} case STATE::HOW_TO: {
+			if(how_to.update()) {
+				menu.open();
+				debug_log("<Game> state: change to MENU\n");
+				state = STATE::MENU;
 			}
 			break;
 		} case STATE::LEVEL: {
-			if(bgm == nullptr) {
-				bgm = SC->play(background_sound_path, ALLEGRO_PLAYMODE_LOOP);
-			}
 			if(DC->key_pressed(ALLEGRO_KEY_F3)) {
 				DC->debug_mode = !DC->debug_mode;
 				debug_log("<Game> debug view %s\n", DC->debug_mode ? "on" : "off");
@@ -220,7 +255,7 @@ Game::game_update() {
 				debug_log("<Game> skip to boss cheat, time %.0f s\n", DC->play_time);
 			}
 			// Debug view only: keys 1-5 spawn a goblin / mushroom / skeleton / flying eye / healer at the mouse,
-			// L gives exactly the EXP the next level needs.
+			// L gives exactly the EXP the next level needs, U charges the ultimate.
 			if(DC->debug_mode && !DC->hero->is_dead()) {
 				for(int i = 0; i < static_cast<int>(EnemyType::SKELETON_KING); ++i) {
 					if(!DC->key_pressed(ALLEGRO_KEY_1 + i)) continue;
@@ -231,15 +266,18 @@ Game::game_update() {
 					Experience &xp = DC->hero->experience;
 					xp.add(xp.get_needed() - xp.get_exp());
 				}
+				if(DC->key_pressed(ALLEGRO_KEY_U)) DC->hero->add_ultimate_charge(Hero::ultimate_cost());
 			}
 			if(DC->hero->death_animation_finished() && ++game_over_timer >= game_over_delay) {
+				SC->play_effect(Sounds::GAME_OVER);
 				debug_log("<Game> state: change to GAME_OVER\n");
 				state = STATE::GAME_OVER;
 			} else if(!DC->hero->is_dead() && DC->spawner->boss_defeated() && ++victory_timer >= victory_delay) {
+				SC->play_effect(Sounds::VICTORY);
 				debug_log("<Game> state: change to VICTORY\n");
 				state = STATE::VICTORY;
 			} else if(!DC->hero->is_dead() && DC->key_pressed(ALLEGRO_KEY_ESCAPE)) {
-				SC->toggle_playing(bgm);
+				set_music_playing(false);
 				debug_log("<Game> state: change to PAUSE\n");
 				state = STATE::PAUSE;
 			}
@@ -255,17 +293,16 @@ Game::game_update() {
 			break;
 		} case STATE::PAUSE: {
 			if(DC->key_pressed(ALLEGRO_KEY_ESCAPE)) {
-				SC->toggle_playing(bgm);
+				set_music_playing(true);
 				debug_log("<Game> state: change to LEVEL\n");
 				state = STATE::LEVEL;
 			} else if(DC->key_pressed(ALLEGRO_KEY_R)) {
-				SC->toggle_playing(bgm);
+				set_music_playing(true);
 				start_level();
 				debug_log("<Game> restart, state: change to LEVEL\n");
 				state = STATE::LEVEL;
 			} else if(DC->key_pressed(ALLEGRO_KEY_Q)) {
-				debug_log("<Game> state: change to END\n");
-				state = STATE::END;
+				go_to_menu();
 			}
 			break;
 		} case STATE::GAME_OVER:
@@ -275,8 +312,7 @@ Game::game_update() {
 				debug_log("<Game> state: change to LEVEL\n");
 				state = STATE::LEVEL;
 			} else if(DC->key_pressed(ALLEGRO_KEY_Q)) {
-				debug_log("<Game> state: change to END\n");
-				state = STATE::END;
+				go_to_menu();
 			}
 			break;
 		} case STATE::END: {
@@ -285,7 +321,7 @@ Game::game_update() {
 	}
 	if(state != STATE::PAUSE) SC->update();
 	// The world only moves while playing (and on the game over screen, behind the text).
-	// It stays frozen on the start, pause, level-up and victory screens.
+	// It stays frozen on the pause, level-up and victory screens, and does not exist on the menu.
 	if(state == STATE::LEVEL || state == STATE::GAME_OVER) OC->update();
 	// No more level-ups once the boss is beaten: the victory screen is coming.
 	if(state == STATE::LEVEL && !DC->spawner->boss_defeated()) check_level_up();
@@ -301,28 +337,15 @@ Game::game_update() {
 void
 Game::game_draw() {
 	DataCenter *DC = DataCenter::get_instance();
-	FontCenter *FC = FontCenter::get_instance();
-	ALLEGRO_FONT *title_font = FC->caviar_dreams[FontSize::LARGE];
-	const double cx = DC->window_width / 2.;
-	// al_draw_text uses y as the top of the text, so move up by half a line to center it vertically.
-	const double cy = DC->window_height / 2. - al_get_font_line_height(title_font) / 2.;
 
 	// Flush the screen first.
 	al_clear_to_color(al_map_rgb(100, 100, 100));
 	switch(state) {
-		case STATE::START: {
-			// background, stretched to fill the window
-			al_draw_scaled_bitmap(
-				background,
-				0, 0, al_get_bitmap_width(background), al_get_bitmap_height(background),
-				0, 0, DC->window_width, DC->window_height, 0);
-			// title with a simple drop shadow so it stays readable on the bright background
-			al_draw_text(
-				title_font, al_map_rgb(0, 0, 0),
-				cx + 2, cy + 2, ALLEGRO_ALIGN_CENTRE, game_title);
-			al_draw_text(
-				title_font, al_map_rgb(255, 255, 255),
-				cx, cy, ALLEGRO_ALIGN_CENTRE, game_title);
+		case STATE::MENU: {
+			menu.draw(game_title);
+			break;
+		} case STATE::HOW_TO: {
+			how_to.draw();
 			break;
 		} case STATE::LEVEL: {
 			draw_level();
@@ -361,7 +384,10 @@ Game::check_level_up() {
 	}
 	if(hero.experience.get_unspent() > 0) {
 		level_up_screen.open(upgrades);
-		if(state != STATE::LEVEL_UP) debug_log("<Game> state: change to LEVEL_UP\n");
+		if(state != STATE::LEVEL_UP) {
+			SoundCenter::get_instance()->play_effect(Sounds::LEVEL_UP, 0.8f);
+			debug_log("<Game> state: change to LEVEL_UP\n");
+		}
 		state = STATE::LEVEL_UP;
 	} else if(state == STATE::LEVEL_UP) {
 		debug_log("<Game> state: change to LEVEL\n");
@@ -381,6 +407,12 @@ Game::draw_level(bool with_hud) {
 }
 
 Game::~Game() {
+	// Shut the sound down here, before main returns. Left to Allegro's exit handler, it runs inside the C runtime's
+	// exit, where stopping the DirectSound thread was seen to deadlock (the program never closed).
+	if(al_is_audio_installed()) {
+		SoundCenter::get_instance()->shutdown();
+		al_uninstall_audio();
+	}
 	if(display) al_destroy_display(display);
 	if(timer) al_destroy_timer(timer);
 	if(event_queue) al_destroy_event_queue(event_queue);

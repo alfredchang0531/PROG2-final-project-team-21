@@ -6,6 +6,7 @@
 #include "../enemies/Spawner.h"
 #include "../enemies/SkeletonKing.h"
 #include "../core/Camera.h"
+#include "../pickups/Potion.h"
 #include <allegro5/allegro_font.h>
 #include <allegro5/allegro_primitives.h>
 #include <cmath>
@@ -26,7 +27,16 @@ namespace HUDSetting {
 	constexpr double exp_bar_height = 18;
 	constexpr double top = exp_bar_height + margin;
 	constexpr char controls_hint[] =
-		"WASD move   Mouse aim   Left attack   Right aim/block   F switch weapon   ESC pause   F1 invincible   F2 skip to 4:50   F3 debug";
+		"WASD move  Mouse aim  Left attack  Right aim/block  F switch  SPACE ultimate  ESC pause    F1 invincible  F2 skip to 4:50  F3 debug";
+	/**
+	 * @brief The ultimate's charge bar under the weapon name.
+	 */
+	constexpr double ultimate_bar_width = 230;
+	constexpr double ultimate_bar_height = 12;
+	/**
+	 * @brief Width of one active buff (bottle and seconds) in the row under the ultimate bar.
+	 */
+	constexpr double buff_slot_width = 150;
 	/**
 	 * @brief The boss's HP bar, centered under the clock.
 	 */
@@ -65,7 +75,10 @@ HUD::draw() const {
 	char text[64];
 	snprintf(text, sizeof(text), "Weapon: %s  [F]", DC->hero->get_weapon().get_name());
 	const double heart_size = al_get_bitmap_height(ImageCenter::get_instance()->get(heart_img_path)) * heart_scale;
-	draw_shadow_text(medium, white, margin, top + heart_size + 6, ALLEGRO_ALIGN_LEFT, text);
+	const double weapon_y = top + heart_size + 6;
+	draw_shadow_text(medium, white, margin, weapon_y, ALLEGRO_ALIGN_LEFT, text);
+	const double below_ultimate = draw_ultimate(weapon_y + al_get_font_line_height(medium) + 8);
+	draw_buffs(below_ultimate + 4);
 
 	// survival time, top center
 	char time_text[16];
@@ -83,6 +96,62 @@ HUD::draw() const {
 	draw_shadow_text(small, white, margin, DC->window_height - margin - al_get_font_line_height(small),
 		ALLEGRO_ALIGN_LEFT, controls_hint);
 	if(DC->debug_mode) draw_debug_info();
+}
+
+double
+HUD::draw_ultimate(double y) const {
+	using namespace HUDSetting;
+	DataCenter *DC = DataCenter::get_instance();
+	ALLEGRO_FONT *normal = FontCenter::get_instance()->caviar_dreams[FontSize::NORMAL];
+	const Hero &hero = *DC->hero;
+	const Ultimate *running = hero.get_ultimate();
+	char text[64];
+	double fill;
+	ALLEGRO_COLOR color, text_color = al_map_rgb(255, 255, 255);
+	if(running != nullptr) {
+		// the running skill: its name and a bar that empties
+		fill = static_cast<double>(running->get_frames_left()) / running->get_duration();
+		color = al_map_rgb(150, 220, 255);
+		snprintf(text, sizeof(text), "%s!", running->get_name());
+		text_color = al_map_rgb(170, 230, 255);
+	} else if(hero.ultimate_ready()) {
+		// charged: gold, blinking
+		fill = 1;
+		const bool bright = static_cast<int>(al_get_time() * 3) % 2 == 0;
+		color = bright ? al_map_rgb(255, 215, 70) : al_map_rgb(215, 160, 30);
+		snprintf(text, sizeof(text), "Ultimate READY - SPACE");
+		text_color = al_map_rgb(255, 220, 90);
+	} else {
+		fill = static_cast<double>(hero.get_ultimate_charge()) / Hero::ultimate_cost();
+		color = al_map_rgb(140, 120, 255);
+		snprintf(text, sizeof(text), "Ultimate  %d / %d kills", hero.get_ultimate_charge(), Hero::ultimate_cost());
+	}
+	draw_shadow_text(normal, text_color, margin, y, ALLEGRO_ALIGN_LEFT, text);
+	const double y1 = y + al_get_font_line_height(normal) + 4;
+	const double x1 = margin, x2 = margin + ultimate_bar_width;
+	al_draw_filled_rectangle(x1 - 2, y1 - 2, x2 + 2, y1 + ultimate_bar_height + 2, al_map_rgb(0, 0, 0));
+	al_draw_filled_rectangle(x1, y1, x2, y1 + ultimate_bar_height, al_map_rgb(30, 28, 55));
+	al_draw_filled_rectangle(x1, y1, x1 + ultimate_bar_width * fill, y1 + ultimate_bar_height, color);
+	al_draw_filled_rectangle(x1, y1, x1 + ultimate_bar_width * fill, y1 + ultimate_bar_height * 0.35, al_premul_rgba(255, 255, 255, 70));
+	return y1 + ultimate_bar_height + 6;
+}
+
+void
+HUD::draw_buffs(double y) const {
+	using namespace HUDSetting;
+	DataCenter *DC = DataCenter::get_instance();
+	ALLEGRO_FONT *normal = FontCenter::get_instance()->caviar_dreams[FontSize::NORMAL];
+	double x = margin;
+	for(int i = 0; i < BuffInfo::count; ++i) {
+		const Buff b = static_cast<Buff>(i);
+		const int left = DC->hero->buff_frames_left(b);
+		if(left == 0) continue;
+		Potion::draw_bottle(x + 11, y + 16, b, 0.9);
+		char text[32];
+		snprintf(text, sizeof(text), "%s %ds", BuffInfo::name(b), static_cast<int>(std::ceil(left / DC->FPS)));
+		draw_shadow_text(normal, BuffInfo::color(b), x + 26, y + 16 - al_get_font_line_height(normal) / 2., ALLEGRO_ALIGN_LEFT, text);
+		x += buff_slot_width;
+	}
 }
 
 void
@@ -193,7 +262,7 @@ HUD::draw_debug_info() const {
 	snprintf(text, sizeof(text), "difficulty: enemy HP x%.2f  new enemy every %.2f s  max %d alive",
 		Spawner::HP_multiplier(t), Spawner::spawn_interval(t), Spawner::max_alive(t));
 	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::top + line, ALLEGRO_ALIGN_RIGHT, text);
-	snprintf(text, sizeof(text), "pickups %d  1-5: spawn goblin / mushroom / skeleton / flying eye / healer at the mouse  L: level up",
+	snprintf(text, sizeof(text), "pickups %d  1-5: spawn goblin / mushroom / skeleton / flying eye / healer at the mouse  L: level up  U: charge ultimate",
 		static_cast<int>(DC->pickups.size()));
 	draw_shadow_text(small, al_map_rgb(255, 255, 255), right, HUDSetting::top + 2 * line, ALLEGRO_ALIGN_RIGHT, text);
 }

@@ -17,6 +17,10 @@ public:
 	ExpGem(const Point &pos, int value);
 	void draw() override;
 	int get_value() const { return value; }
+	/**
+	 * @brief Draw a gem of the given value centered at (x, y), without its shadow; also used by the how-to page.
+	 */
+	static void draw_gem(double x, double y, int value);
 protected:
 	void on_collect(Hero &hero) override;
 private:

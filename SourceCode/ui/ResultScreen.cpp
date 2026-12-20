@@ -47,5 +47,5 @@ ResultScreen::draw(bool victory, double play_time, int level, int kills) const {
 	}
 
 	HUD::draw_shadow_text(FC->caviar_dreams[FontSize::MEDIUM], al_map_rgb(255, 215, 80), cx, keys_y, ALLEGRO_ALIGN_CENTRE,
-		"R  restart          Q  quit");
+		"R  restart          Q  main menu");
 }

@@ -7,7 +7,7 @@ class Hero;
 /**
  * @brief The screen shown over the frozen game while paused (ESC).
  * @details Lists the upgrades taken so far (in the order they were first taken, with how many times),
- * the hero's current numbers, and the keys: ESC resume, R restart, Q quit. Game handles the keys.
+ * the hero's current numbers, and the keys: ESC resume, R restart, Q back to the main menu. Game handles the keys.
  */
 class PauseScreen
 {
